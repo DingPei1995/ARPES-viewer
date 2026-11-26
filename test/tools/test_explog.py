@@ -220,3 +220,109 @@ def test_the_settings_and_formats_are_remembered(tmp_path):
     assert EL.load_template(str(tmp_path / "mine.json")).delimiter == ";"
     assert EL.load_template(str(tmp_path / "none.json")).headers() \
         == EL.default_template().headers()
+
+
+# --------------------------------------------------------------------------
+# The ANTARES log (the default format)
+# --------------------------------------------------------------------------
+def _antares(kind="cut", **extra):
+    """A dataset with the ANTARES reader's metadata and motor names."""
+    info = {"PhotonEnergy": 95.0, "MBS.passenergy": "PE200",
+            "MBS.lens_mode": "L4A0d8", "MBS.center_ke": 87.0,
+            "MBS.acquisition": "Fixed", "MBS.frames": 100, "MBS.noscans": 5,
+            "SampleTemperature_K": 300.0, "exitSlit": 100.0}
+    info.update(extra.pop("info", {}))
+    motors = {"fine_x": 150.0, "fine_y": 150.0, "roughX": 39.8,
+              "roughY": -1.2, "focus": -0.2, "SRz": -14.0, "SRn": 140.0,
+              "ZP_ZS": 12.5}
+    motors.update(extra.pop("motors", {}))
+    if kind == "spem_4d":
+        x, y = np.linspace(38.3, 40.1, 19), np.linspace(-3.5, -1.5, 21)
+        return MemoryData("spem_4d", (x, y, SLIT, EKIN),
+                          np.ones((y.size, x.size, SLIT.size, EKIN.size),
+                                  dtype=np.float32),
+                          {"x": "SZ (mm)", "y": "ST (mm)", "k": "Angle (deg)",
+                           "z": "Energy (eV)"},
+                          source_label="s", source_info=info,
+                          source_motors=motors)
+    if kind == "map":
+        defl = np.linspace(-9, 9, 37)
+        return MemoryData("map", (defl, SLIT, EKIN),
+                          np.ones((defl.size, SLIT.size, EKIN.size),
+                                  dtype=np.float32),
+                          {"x": "Angle, deflector (deg)", "k": "Angle (deg)",
+                           "z": "Energy (eV)"},
+                          source_label="m", source_info=info,
+                          source_motors=motors)
+    info.setdefault("DeflectorAngle_deg", -0.7)
+    return MemoryData("cut", (SLIT, EKIN), np.ones((SLIT.size, EKIN.size)),
+                      {"x": "Angle (deg)", "y": "Energy (eV)"},
+                      source_label="c", source_info=info,
+                      source_motors=motors)
+
+
+def test_the_default_format_is_the_antares_log():
+    template = EL.default_template()
+    assert template.headers() == [
+        "File Name", "Data Type", "Mode", "hν/Δ", "Polarization",
+        "PIX[um]", "PIY[um]", "S-Z[mm]", "S-T[mm]", "S-N[mm]", "Focus[mm]",
+        "Deflector", "SRz", "SRn", "Epass", "LensMode", "Ecenter/Δ",
+        "time/cut", "T /K", "Slit", "Main Pressure", "Comments"]
+    assert EL.Settings().template.headers() == template.headers()
+    record = {"name": "TaS_2024_10_25-10-33-05.nxs",
+              "path": "/d/TaS_2024_10_25-10-33-05.nxs"}
+    assert EL.row(template, _antares(), record) == [
+        "TaS_2024_10_25-10-33-05", "Cut", "fixed", "95", "", "150", "150",
+        "39.8", "-1.2", "-0.2", "ZPS 12.5", "-0.7", "-14", "140", "200",
+        "L4A0d8", "87", "5*100ms", "300", "100", "", ""]
+
+
+def test_the_antares_log_writes_a_scanned_stage_or_deflector_as_a_range():
+    template = EL.default_template()
+    headers = template.headers()
+    spem = dict(zip(headers, EL.row(template, _antares("spem_4d"))))
+    assert spem["Data Type"] == "SPEM"
+    assert spem["S-Z[mm]"] == "38.3/40.1/0.1"
+    assert spem["S-T[mm]"] == "-3.5/-1.5/0.1"
+    assert spem["PIX[um]"] == "150" and spem["Deflector"] == ""
+    fmap = dict(zip(headers, EL.row(template, _antares("map"))))
+    assert fmap["Data Type"] == "Map" and fmap["Deflector"] == "-9/9/0.5"
+    assert fmap["S-Z[mm]"] == "39.8"
+
+
+def test_the_focus_column_follows_the_optic_used():
+    template = EL.Template([EL.Column("Focus", "@focus")])
+    # one optic recorded: that one
+    assert EL.row(template, _antares()) == ["ZPS 12.5"]
+    only_cap = _antares(motors={"CAP_S": 3.25})
+    only_cap.scan.fourd_info.pop("ZP_ZS")
+    assert EL.row(template, only_cap) == ["CPS 3.25"]
+    # both recorded: both, unless the file or the format says which
+    both = _antares(motors={"CAP_S": 3.25})
+    assert EL.row(template, both) == ["ZPS 12.5 / CPS 3.25"]
+    assert EL.focus_optic(both) is None
+    scan = _antares(motors={"CAP_S": 3.25},
+                    info={"scan.actuators": "cap-mt-ts (across), PIY (up)"})
+    assert EL.row(template, scan) == ["CPS 3.25"]
+    template.optic = "zone_plate"
+    assert EL.row(template, both) == ["ZPS 12.5"]
+    assert EL.Template.from_json(template.to_json()).optic == "zone_plate"
+    assert EL.row(template, both, decimal=",") == ["ZPS 12,5"]
+
+
+def test_an_antares_log_on_disk_is_recognised_by_its_headings():
+    found = EL.template_from_header(EL.antares_template().headers())
+    assert [c.field for c in found.columns] == [
+        c.field for c in EL.antares_template().columns]
+    assert EL.logged_names(
+        EL.LogFile("x", ["File Name"], [["TaS_1"], [""]]), found) == {"TaS_1"}
+
+
+def test_the_file_name_drops_its_extension_and_keeps_the_entry():
+    template = EL.Template([EL.Column("File Name", "@stem")])
+    cut = _antares()
+    assert EL.row(template, cut, {"name": "a.nxs", "path": "/d/a.nxs"}) == ["a"]
+    assert EL.row(template, cut, {"name": "a.nxs 2", "path": "/d/a.nxs"}) == [
+        "a 2"]
+    assert EL.row(template, cut, {"name": "a.nxs  ·  img2",
+                                  "path": "/d/a.nxs"}) == ["a  ·  img2"]

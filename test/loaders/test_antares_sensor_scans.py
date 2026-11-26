@@ -159,3 +159,18 @@ def test_a_focus_scan_stopped_half_way_opens_with_its_whole_grid(tmp_path, qapp)
     for row in registry.list_entries(path)[1:]:
         with registry.load(path, row["entry"]) as image:
             assert np.isfinite(image.x).all() and np.isfinite(image.y).all()
+
+
+def test_both_focusing_optics_positions_are_read(tmp_path):
+    """ZP S (zone plate) and CAP S (capillary, which records "value"), for
+    the experiment log's Focus column."""
+    from arpes_viewer.loader.beamlines.antares import _read_fourd_info
+    path = str(tmp_path / "optics.nxs")
+    with h5py.File(path, "w") as f:
+        g = _entry(f)
+        g["ANTARES/i12-m-cx1-op-zp-mt_zs/position"] = 12.5
+        g["ANTARES/i12-m-cx1-op-zp-mt_zs/offset"] = 0.5
+        g["ANTARES/i12-m-cx1-op-cap-mt-ts/value"] = 3.25
+    with h5py.File(path, "r") as f:
+        motors = _read_fourd_info(f, "img1_0001")
+    assert motors["ZP_ZS"] == 12.0 and motors["CAP_S"] == 3.25
