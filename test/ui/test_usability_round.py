@@ -109,6 +109,35 @@ def test_the_readout_label_stays_inside_the_plot(app):
     window.close()
 
 
+def test_the_readout_label_stands_off_the_cursor(app):
+    """The label's corner was on the cursor, covering the data being read;
+    it now stands a fixed number of screen pixels away, also after a zoom."""
+    window = W.CutWindow(_cut(), "c", "gray", False)
+    window.resize(900, 700)
+    window.show()
+    app.processEvents()
+    view = window.view
+    view.set_readout_cursor_visible(True)
+    box = view.plot.getViewBox() if hasattr(view.plot, "getViewBox") else view.plot
+
+    def gap_px():
+        cursor = box.mapViewToScene(view.readout_cursor.pos())
+        corner = box.mapViewToScene(view.readout_label.pos())
+        return abs(corner.x() - cursor.x()), abs(corner.y() - cursor.y())
+
+    for x, y in ((SLIT[1], EKIN[2]), (SLIT[-2], EKIN[-2])):
+        view.move_readout_to(x, y)
+        app.processEvents()
+        gx, gy = gap_px()
+        assert gx == pytest.approx(view.READOUT_GAP_PX, abs=2)
+        assert gy == pytest.approx(view.READOUT_GAP_PX, abs=2)
+    box.scaleBy((0.5, 0.5))
+    app.processEvents()
+    gx, gy = gap_px()
+    assert gx == pytest.approx(view.READOUT_GAP_PX, abs=2)
+    window.close()
+
+
 def test_previews_choose_equal_axes_for_matching_units(app):
     from arpes_viewer.ui.panels.process import PreviewPair
     pair = PreviewPair()

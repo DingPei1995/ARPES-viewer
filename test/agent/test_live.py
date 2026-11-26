@@ -983,3 +983,29 @@ def test_fs_correction_by_points_and_from_a_reference(program):
     assert axes[2]["min"] < 0 < axes[2]["max"]
     with pytest.raises(ValueError, match="either points"):
         L.fs_correction("cut1")
+
+
+def test_exp_log_logs_rows_and_files_on_disk(program, tmp_path):
+    import csv
+    from arpes_viewer.ui.common.live import Live
+    from arpes_viewer.loader.native import save_dataset
+    from arpes_viewer.tools.output import explog as EL
+    L = Live(program)
+    with pytest.raises(ValueError, match="not set up"):
+        L.exp_log("cut1")
+    EL.save_settings(EL.Settings(str(tmp_path), "log.csv", EL.Template(
+        [EL.Column("File Name", "@stem"), EL.Column("Data Type", "@kind")],
+        delimiter=",", decimal="."), configured=True))
+    files = []
+    for name in ("b", "a"):
+        path = str(tmp_path / f"{name}.nxs")
+        save_dataset(path, [{"name": name, "kind": "cut", "axes": (SLIT, EKIN),
+                             "value": np.ones((SLIT.size, EKIN.size)),
+                             "labels": {"x": "Angle", "y": "E"}, "info": {}}])
+        files.append(path)
+    done = L.exp_log("map1", files=files)
+    assert done["written"] == 3 and done["path"].endswith("log.csv")
+    with open(tmp_path / "log.csv", encoding="utf-8-sig") as handle:
+        rows = list(csv.reader(handle))
+    assert rows == [["File Name", "Data Type"], ["map1", "Map"],
+                    ["a", "Cut"], ["b", "Cut"]]

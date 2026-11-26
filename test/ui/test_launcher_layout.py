@@ -158,7 +158,8 @@ def test_the_rest_of_the_menu_is_the_datasets_box_above_memory(launcher):
     _select(launcher)
     assert not ui.DatasetButtons["info"].isEnabled()
     assert ui.DatasetButtons["explogformat"].isEnabled()
-    assert not ui.DatasetButtons["explog"].isEnabled()
+    # nothing selected: Auto Exp. log asks for files on disk
+    assert ui.DatasetButtons["explog"].isEnabled()
     _select(launcher, "c")
     assert ui.DatasetButtons["info"].isEnabled()
     _select(launcher, "c", "m")
@@ -819,6 +820,42 @@ def test_keep_recording_logs_each_file_added_to_the_list(launcher, tmp_path,
     with open(tmp_path / "auto.csv", encoding="utf-8-sig") as handle:
         rows = list(csv.reader(handle, delimiter=";"))
     assert rows == [["File name", "hv"], ["new_cut", "95,5"]]
+
+
+def test_auto_exp_log_logs_many_files_from_disk_at_once(launcher, tmp_path,
+                                                        monkeypatch):
+    import csv
+    from arpes_viewer.loader.native import save_dataset
+    from arpes_viewer.tools.output import explog as EL
+    lv = launcher
+    monkeypatch.setattr("arpes_viewer.ui.panels.explog.excel_conventions",
+                        lambda: (",", "."))
+    EL.save_settings(EL.Settings(str(tmp_path), "many.csv",
+                                 EL.Template([EL.Column("File Name", "@stem"),
+                                              EL.Column("Data Type", "@kind"),
+                                              EL.Column("hv", "@hv")]),
+                                 configured=True))
+    paths = []
+    for name, hv in (("TaS_02", 95.0), ("TaS_01", 80.0)):
+        path = str(tmp_path / f"{name}.nxs")
+        save_dataset(path, [{"name": name, "kind": "cut", "axes": (SLIT, EKIN),
+                             "labels": {"x": "Angle (deg)", "y": "Energy (eV)"},
+                             "value": np.ones((SLIT.size, EKIN.size)),
+                             "info": {"photon_energy_eV": hv}, "motors": {}}])
+        paths.append(path)
+    before = lv.ui.FilePathListWidget.count()
+    chosen = []
+    monkeypatch.setattr(lv.QFileDialog, "getOpenFileNames",
+                        lambda *a, **k: chosen.append(1) or (paths, ""))
+    _select(lv)
+    lv.ui.DatasetButtons["explog"].click()        # nothing selected: files
+    assert chosen == [1]
+    assert lv.ui.FilePathListWidget.count() == before   # not listed
+    assert lv.record_exp_log_files(paths) == 0          # already in it
+    with open(tmp_path / "many.csv", encoding="utf-8-sig") as handle:
+        rows = list(csv.reader(handle))
+    assert rows == [["File Name", "Data Type", "hv"],
+                    ["TaS_01", "Cut", "80"], ["TaS_02", "Cut", "95"]]
 
 
 def test_fs_correction_is_a_basic_tool_tied_to_its_window(launcher, monkeypatch):

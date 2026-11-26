@@ -59,6 +59,27 @@ agent operation an MCP tool of its own.
   stopped half-way (the unmeasured points' positions NaN or 0) has them
   filled from the even steps of the measured ones, and the viewers no
   longer fail on an axis without a position.
+- **Experiment log: the ANTARES log by default.** A new log starts with the
+  columns of the beamline's own spreadsheet (*Antares Exp Log Template*):
+  File Name (without extension), Data Type (the viewer's kind: Cut, Map,
+  SPEM...), Mode, hν, Polarization, PIX, PIY, S-Z, S-T, S-N, **Focus**,
+  Deflector, SRz, SRn, Epass, LensMode, Ecenter, time/cut (`5*100ms`),
+  T, Slit, Main Pressure, Comments. These are *standard fields*, each
+  found under whatever name a file gives it (`MBS.passenergy` `PE200`
+  is written 200); a scanned stage or deflector is written
+  `start/stop/step`. **Focus** is the optic used: ZPS (zone plate) or CPS
+  (capillary), judged from the file (a focus scan's own optic, or the one
+  optic recorded; both when the file records both) or set in the format
+  window (*Optic*). The ANTARES reader now also reads the capillary (CAP S,
+  CAP X). *ANTARES columns* / *Generic columns* start a format again; an
+  ANTARES log made by hand is recognised by its headings.
+- **Auto Exp. log on many files at once:** with nothing selected it asks
+  for files on disk -- any number, a whole folder's worth -- and logs every
+  dataset in them, in file order, without listing them. `L.exp_log(*rows,
+  files=[...])` does the same for agents.
+- **Data viewer: the cursor readout stands off the cursor** (24 screen
+  pixels along both axes, kept when zooming), instead of its corner sitting
+  on the crosshair and covering the data being read.
 - **User guides (en, zh, fr)** and PDFs: §1.4 the new readers, §4.10 the
   two new ways to align a kz map, §7.2 and §7.5 the `op_<name>` tools.
 
