@@ -1,0 +1,169 @@
+"""ANTARES files written by ANTARES Python Control (srv11 / srv12,
+acquisition/nexus_file.py of the ANTARES-srv repository): the beamline's
+(COOX) layout, with every motor in every entry, the file's own record in its
+attributes, and the EDCs of a scan that keeps no cut. COOX's files, which
+have none of these, read as before."""
+import h5py
+import numpy as np
+import pytest
+
+from arpes_viewer.loader import registry
+from arpes_viewer.loader.beamlines.antares import _read_fourd_info
+
+DEFLX = np.array([-1.0, 0.0, 1.0])
+
+
+def _map_entry(f, name="MapCut_0001", piezo_case=str.lower):
+    """A deflector map as Python Control writes it, with the beamline's
+    state at the start of the step."""
+    g = f.create_group(name)
+    g["title"] = "Map/Cut Scan (ANTARES Python Control)"
+    g["start_time"] = "2026-12-02T10:00:00"
+    mbs = g.create_group("ANTARES/MBSAcquisition_1")
+    mbs["lens_mode"], mbs["pass_energy"], mbs["mode"] = "L4Ang0d8", "PE050", "Fixed"
+    mbs["fix_energy"], mbs["center_ke"] = 95.0, 95.0
+    mbs["step_time_ms"], mbs["n_scans"] = 100, 2
+    ant = g["ANTARES"]
+    ant["i12-m-c04-op-mono1/energy"] = 100.0
+    ant["i12-m-cx1-ex-sample-mt_sz/position"] = 39.8
+    ant["i12-m-cx1-ex-sample-mt_st/position"] = -2.5
+    for axis, value in (("x", 150.0), ("y", 75.5), ("z", 10.0)):
+        ant[f"i12-m-cx1-ex-pi/{piezo_case(axis)}"] = value
+    ant["i12-m-cx1-ex-tc.2/temperature"] = -253.15
+    ant["hu60/polarisation"] = "LH"
+    sd = g.create_group("scan_data")
+    sd["actuator_1_1"] = DEFLX
+    sd["actuator_1_1"].attrs["long_name"] = "i12-m-cx1/ex/mbs/deflx"
+    for key, value in zip(("data_04", "data_05", "data_06", "data_07", "data_08", "data_09"),
+                          (90.0, 0.1, 91.1, -15.0, 1.0, 15.0)):
+        sd[key] = np.full(DEFLX.size, value)
+    sd["data_11"] = np.ones((DEFLX.size, 31, 12))
+    return g
+
+
+def test_the_positions_not_scanned_are_read(tmp_path):
+    path = str(tmp_path / "S1_2026-12-02_10-00-00.nxs")
+    with h5py.File(path, "w") as f:
+        f.attrs.update({"state": "stopped", "creator": "ANTARES Python Control",
+                        "setup": "zone_plate"})
+        _map_entry(f)
+    [row] = registry.list_entries(path)
+    with registry.load(path, row["entry"]) as scan:
+        assert scan.kind == "map"
+        motors = scan.fourd_info
+        assert motors["fine_x"] == 150.0 and motors["fine_y"] == 75.5
+        assert motors["roughX"] == 39.8 and motors["roughY"] == -2.5
+        info = scan.info
+        assert info["MBS.center_ke"] == 95.0
+        assert info["SampleTemperature_K"] == pytest.approx(20.0)
+        assert info["HU60.polarisation"] == "LH"
+        assert info["File.state"] == "stopped" and info["File.setup"] == "zone_plate"
+
+
+def test_the_piezo_stage_is_read_in_either_letter_case(tmp_path):
+    path = str(tmp_path / "upper.nxs")
+    with h5py.File(path, "w") as f:
+        _map_entry(f, piezo_case=str.upper)
+    with h5py.File(path, "r") as f:
+        motors = _read_fourd_info(f, "MapCut_0001")
+    assert (motors["fine_x"], motors["fine_y"], motors["fine_z"]) == (150.0, 75.5, 10.0)
+
+
+def test_a_coox_file_without_them_reads_as_before(tmp_path):
+    """No piezo group, no file attributes, offsets subtracted."""
+    path = str(tmp_path / "coox.nxs")
+    with h5py.File(path, "w") as f:
+        g = _map_entry(f)
+        del g["ANTARES/i12-m-cx1-ex-pi"]
+        g["ANTARES/i12-m-cx1-ex-sample-mt_sz/offset"] = 0.8
+    with registry.load(path, "MapCut_0001") as scan:
+        assert "fine_x" not in scan.fourd_info
+        assert scan.fourd_info["roughX"] == pytest.approx(39.0)
+        assert not any(key.startswith("File.") for key in scan.info)
+
+
+def test_the_experiment_log_has_the_fixed_piezo_position(tmp_path, qapp):
+    """The issue: PIX / PIY were empty in the log for a scan of anything
+    else (a deflector map, S-Z / S-T)."""
+    from arpes_viewer.tools.output import explog as EL
+    from arpes_viewer.ui.viewers.widgets import NxsData
+    path = str(tmp_path / "S1_map.nxs")
+    with h5py.File(path, "w") as f:
+        _map_entry(f)
+    data = NxsData.acquire(path, "MapCut_0001")
+    try:
+        template = EL.antares_template()
+        cells = dict(zip(template.headers(), EL.row(template, data)))
+    finally:
+        data.close()
+    assert cells["PIX[um]"] == "150" and cells["PIY[um]"] == "75.5"
+    assert cells["S-Z[mm]"] == "39.8" and cells["Polarization"] == "LH"
+    assert cells["Deflector"] == "-1/1/1"
+
+
+def _edc_scan(path, points=4):
+    st = np.linspace(1.0, 2.5, 4)[:points]
+    energy = np.linspace(90.0, 91.0, 11)
+    edcs = np.outer(np.arange(1.0, points + 1), np.exp(-(energy - 90.5) ** 2))
+    with h5py.File(path, "w") as f:
+        g = f.create_group("MotorScan_0001")
+        g["title"] = "Motor scan (ANTARES Python Control)"
+        g.create_group("ANTARES/MBSAcquisition_1")
+        sd = g.create_group("scan_data")
+        sd["actuator_1_1"] = st[::-1]                 # scanned downwards
+        sd["actuator_1_1"].attrs["long_name"] = "i12-m-cx1/ex/sample-mt_st/position"
+        sd["data_01"] = edcs.sum(axis=1)[::-1]
+        sd["data_01"].attrs["long_name"] = "total"
+        own = g.create_group("pythoncontrol")
+        own["edc"] = edcs[::-1]
+        own["edc_energy"] = energy
+    return st, energy, edcs
+
+
+def test_the_edcs_of_a_scan_without_cut_open_as_a_cut(tmp_path):
+    path = str(tmp_path / "edc.nxs")
+    st, energy, edcs = _edc_scan(path)
+    rows = registry.list_entries(path)
+    assert [(r["entry"], r["kind"]) for r in rows] == [
+        ("MotorScan_0001#edc", "Cut"), ("MotorScan_0001", "MDC")]
+    with registry.load(path, "MotorScan_0001#edc") as scan:
+        assert scan.kind == "cut" and scan.labels["x"] == "ST (mm)"
+        np.testing.assert_allclose(scan.x, st)                  # ascending
+        np.testing.assert_allclose(scan.y, energy)
+        np.testing.assert_allclose(scan.value, edcs)
+        assert scan.labels["y"].startswith("Energy")
+    with registry.load(path, "MotorScan_0001") as curve:        # the total, as before
+        assert curve.kind == "mdc"
+
+
+def test_a_stopped_edc_scan_opens_with_the_points_measured(tmp_path):
+    path = str(tmp_path / "edc_stopped.nxs")
+    _edc_scan(path, points=2)
+    with registry.load(path, "MotorScan_0001#edc") as scan:
+        assert scan.value.shape == (2, 11)
+
+
+@pytest.fixture(scope="module")
+def qapp():
+    pytest.importorskip("PyQt5")
+    from PyQt5.QtWidgets import QApplication
+    return QApplication.instance() or QApplication([])
+
+
+def test_a_photon_energy_scan_has_the_sample_position(tmp_path):
+    path = str(tmp_path / "phd.nxs")
+    with h5py.File(path, "w") as f:
+        for k, hv in enumerate((100.0, 100.1), start=1):
+            g = f.create_group(f"Phd_{k:04d}")
+            g.create_group("ANTARES/MBSAcquisition_1")
+            g["ANTARES/i12-m-cx1-ex-pi/x"] = 42.0
+            g["ANTARES/i12-m-c04-op-mono1/energy"] = hv
+            mbs = g.create_group("MBS_0_0")
+            mbs["Image32_1"] = np.ones((5, 6))
+            for name, value in zip(("Escale_Min_1", "Escale_Mult_1", "Escale_Max_1", "Xscale_Min_1",
+                                    "Xscale_Mult_1", "Xscale_Max_1"), (90.0, 0.1, 90.5, -2.0, 1.0, 2.0)):
+                mbs[name] = value
+            mbs["hv"] = hv
+    [row] = registry.list_entries(path)
+    with registry.load(path, row["entry"]) as scan:
+        assert scan.kind == "kz_map" and scan.fourd_info["fine_x"] == 42.0
