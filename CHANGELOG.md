@@ -33,6 +33,17 @@ measured as on an ANTARES map.
   left to upper right, so that the number is the turn of SRn that brings
   the line onto the slit: a line at +29° is aligned by turning SRn from
   120° to 149°. It was from the horizontal, counter-clockwise.
+- **ANTARES: the files of ANTARES Python Control (srv11 / srv12)** read
+  in full. The experiment log's PIX / PIY stayed empty for any scan not
+  of them (a deflector map, an S-Z / S-T scan): the beamline's COOX files
+  hold the piezo stage only in some entries, and the srv's files held no
+  position at all. The srv now writes every motor, the sample temperature,
+  the ring current and the polarisation in every entry as COOX does; here
+  the piezo stage is read in either letter case, a kz map has the sample
+  position of its first frame, the file's own record (how the scan ended,
+  the setup) is kept as `File.*`, and the EDCs of a scan that keeps no
+  cut (`pythoncontrol/edc`) open as a cut, the motor across
+  (`<entry>#edc`). COOX's files read as before.
 - **Outdated code removed** (a review of the code not changed for a week):
   the lab-tool stand-ins `save_img` / `normalize_to_uint8` in
   `tools/runtime/system.py` (image export is `tools/output/export.py`),
