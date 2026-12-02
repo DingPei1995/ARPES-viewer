@@ -33,6 +33,17 @@ measured as on an ANTARES map.
   left to upper right, so that the number is the turn of SRn that brings
   the line onto the slit: a line at +29° is aligned by turning SRn from
   120° to 149°. It was from the horizontal, counter-clockwise.
+- **Outdated code removed** (a review of the code not changed for a week):
+  the lab-tool stand-ins `save_img` / `normalize_to_uint8` in
+  `tools/runtime/system.py` (image export is `tools/output/export.py`),
+  the `margin` argument of `crystal.bz3d.tile_and_cut` (unused since the
+  copies are found from the window), and helpers nothing called any more
+  (`Figure.host_of`; the figure window's `pick_point` and the canvas's
+  point picking behind it, and the tools' `_move`; `CursorLink.member_for`;
+  the curve viewer's `set_x_range`; MAESTRO's `_is_spatial_motor`).
+- **Packages**: Pillow, which the picture and figure export always needed,
+  is now a declared dependency; `pip install -e ".[test]"` adds pytest for
+  the tests. A test that relied on pytest-qt's `qapp` fixture has its own.
 
 ## 1.3.5 — 2026-11-16
 

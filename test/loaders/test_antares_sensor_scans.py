@@ -122,6 +122,15 @@ def test_a_focus_scan_with_spectra_is_a_spatial_scan_and_its_counts_an_image(tmp
         np.testing.assert_allclose(scan.value, cube.sum(axis=(2, 3)).T, rtol=1e-6)
 
 
+@pytest.fixture(scope="module")
+def qapp():
+    """The QApplication the viewer tests need (the suite does not use
+    pytest-qt, whose fixture of this name these tests were written with)."""
+    pytest.importorskip("PyQt5")
+    from PyQt5.QtWidgets import QApplication
+    return QApplication.instance() or QApplication([])
+
+
 def test_the_focus_scan_opens_in_the_program(tmp_path, qapp):
     from arpes_viewer.ui.viewers.widgets import NxsData
     path = str(tmp_path / "CapillaryFocusScan.nxs")
