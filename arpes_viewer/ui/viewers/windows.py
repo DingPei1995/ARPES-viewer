@@ -242,8 +242,7 @@ class ViewerWindow(FunctionsMenuMixin, QMainWindow):
         self.colormap_combo.currentTextChanged.connect(self._on_colormap_control_changed)
         self.flip_cb.toggled.connect(self._on_colormap_control_changed)
 
-        # The view controls on the same row: axis ranges, invert, grid --
-        # what used to be buried in pyqtgraph's right-click menu.
+        # The view controls on the same row: axis ranges, invert, grid.
         bar.addWidget(separator())
         self.view_bar = ViewOptionsBar(self)
         bar.addWidget(self.view_bar)
@@ -1447,10 +1446,8 @@ class SpemCutWindow(CutWindow):
             pen=pg.mkPen("#ffd166", width=2, style=Qt.DashLine),
             hoverBrush=pg.mkBrush(255, 255, 255, 50))
         region.setZValue(30)
-        # Only the two lines take the mouse. The shaded band between them
-        # used to take a drag anywhere inside it -- and it sits above the
-        # selection box, so a box corner inside the band could not be
-        # grabbed at all. With the band transparent to the mouse, a drag
+        # Only the two lines take the mouse. The shaded band sits above the
+        # selection box, so with the band transparent to the mouse a drag
         # there reaches the box underneath; the band itself moves by its
         # lines or by the typed from/to.
         region.setMovable(False)
@@ -1695,9 +1692,8 @@ class SpatialScanWindow(ViewerWindow):
                      "_dataset_loader"):
             setattr(cut, name, getattr(self, name, None))
         if not cut.isVisible():
-            # To the right of the map the first time, kept on the screen
-            # (it used to run off a narrow one); after that where the person
-            # last put a SPEM spectrum.
+            # To the right of the map the first time, kept on the screen;
+            # after that where the person last put a SPEM spectrum.
             geometry = self.frameGeometry()
             cut._default_position = QPoint(geometry.right() + 8, geometry.top())
             cut.show()
@@ -4441,7 +4437,7 @@ class ContourWindow(ViewerWindow):
         self.angle_defl, self.angle_slit, self.E, cube = data.angle_cube
         # Read from the file once browsing starts, not once per slice: a
         # constant-energy plane touches every page of the file, so each
-        # tick of the energy slider used to cost a whole-file read
+        # tick of the energy slider would otherwise cost a whole-file read
         # (loader.cubecache).
         self.cube = CubeCache(cube)
         labels = data.scan.labels
@@ -4909,8 +4905,7 @@ class ContourWindow(ViewerWindow):
         self._close_after_conversion = bound
 
         # Keep the boxes on the cursor while the user drags it around. This
-        # holds for a dialog that opened with remembered settings too: it
-        # used to count those as typed and never follow the cursor again.
+        # holds for a dialog that opened with remembered settings too.
         follow = lambda *_: dialog.follow_cursor()
         self.view.readoutMoved.connect(follow)
 

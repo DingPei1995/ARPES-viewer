@@ -880,8 +880,7 @@ def remove_selected():
     keys = selected_keys()
     if not keys:
         return
-    # A computed dataset used to exist only in memory, so removing its row
-    # destroyed it. It now has an auto-saved copy behind it, so the warning
+    # A computed dataset has an auto-saved copy behind it, so the warning
     # is about *that* copy going, and only for the ones that really have no
     # other home.
     computed = [loaded_items[k]["name"] for k in keys
@@ -955,9 +954,7 @@ def _dataset_for_saving(key):
             return None, f"{record['name']}: could not be read ({exc})"
     try:
         # nxs_session.scan_to_dict works from loader.scan.AXIS_SLOTS, the
-        # one table that says which axes a kind has -- this used to be a
-        # fifth hand-written copy of it, and the one that quietly wrote a
-        # 4-D spatial scan with only three of its four axes.
+        # one table that says which axes a kind has.
         item = nxs_session.scan_to_dict(data.kind, data.scan, record["name"])
         # The row's own properties (a Brillouin zone) go into the file too.
         item["info"] = {**dict(item.get("info") or {}),
