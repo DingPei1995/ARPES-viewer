@@ -1567,6 +1567,13 @@ def open_k_conversion(what: str = "map"):
     if not isinstance(window, viewer_windows_module.ContourWindow):
         window.close()
         return None
+    from arpes_viewer.loader import registry
+    blocked = registry.k_conversion_problem(window.data.scan)
+    if blocked:
+        window.close()
+        QMessageBox.information(win, "Map k conversion",
+                                f"This map cannot be converted: {blocked}.")
+        return None
     return window.open_k_conversion(bound=True)
 
 
