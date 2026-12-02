@@ -2,7 +2,7 @@
 
 *[English version](USER_GUIDE_en.md) · [Version française](USER_GUIDE_fr.md)*
 
-*最后更新：2026 年 12 月 2 日 —— 适用于 ARPES viewer v1.3.6*
+*最后更新：2026 年 12 月 2 日 —— 适用于 ARPES viewer v1.4.0*
 
 版本号及日期显示在主窗口的标题栏和最下一行。bug 报告、问题和最新版本：
 <https://github.com/DingPei1995/ARPES-viewer>（报告 bug 时请注明版本号）。
@@ -2171,7 +2171,7 @@ L.cut_arithmetic("cut GM LH k", "cut GM LV k", operation="asymmetry", normalise=
 
 ## 8.4 版本与更新
 
-标题栏和主面板最下一行显示版本及日期（`ARPES viewer v1.3.6 (updated 2026-12-02)`）。每个版本改了
+标题栏和主面板最下一行显示版本及日期（`ARPES viewer v1.4.0 (updated 2026-12-02)`）。每个版本改了
 什么、为什么改，见 [CHANGELOG](../CHANGELOG.md)。
 
 更新 pip 安装的版本：

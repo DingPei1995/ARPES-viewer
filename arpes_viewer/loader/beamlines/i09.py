@@ -659,6 +659,9 @@ def _dld_scan(f: h5py.File, root: str, detector: str, point: int = 0) -> NxsScan
         scan.x, scan.y = x, y
         scan.value = NexusView(dataset, (1, 0))
         scan.labels = {"x": "Detector X (px)", "y": "Detector Y (px)"}
+        # A detector image, not a cut: no angle and no energy axis.
+        scan.info["scan.no_angle_axis"] = "a detector image: its axes are pixels"
+        scan.info["scan.no_energy_axis"] = "a detector image: its axes are pixels"
         return scan
     scannables, _ = parse_scan_command(_scan_command(f, root))
     scan_shape = shape[:-2]
@@ -695,6 +698,8 @@ def _dld_scan(f: h5py.File, root: str, detector: str, point: int = 0) -> NxsScan
     scan.value = NexusView(dataset, (nd - 1, nd - 2, nd - 3), fixed)
     scan.labels = {"x": "Detector X (px)", "k": "Detector Y (px)", "z": z_label}
     scan.info["axis0.role"] = "other"
+    scan.info["scan.no_angle_axis"] = ("the momentum microscope's axes are "
+                                       "detector pixels, not angles")
     return scan
 
 

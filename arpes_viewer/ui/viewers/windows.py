@@ -319,7 +319,7 @@ class ViewerWindow(FunctionsMenuMixin, QMainWindow):
                         "position": self.slice_label() or "n/a"},
             prefix="slice",
             source_path=getattr(self.data, "path", ""),
-            source_info=dict(getattr(self.data.scan, "info", {})))
+            source_info=slice_source_info(getattr(self.data.scan, "info", {}), suffix))
         self.datasetCreated.emit(data)
         self.statusBar().showMessage(f"Saved slice as {name.strip()}")
         return data
@@ -372,6 +372,11 @@ class ViewerWindow(FunctionsMenuMixin, QMainWindow):
             existing.raise_()
             existing.activateWindow()
             return existing
+        problem = _energy_axis_problem(self)
+        if problem:
+            QMessageBox.information(self, "Fermi-surface correction",
+                                    f"There is no Fermi edge to correct here: {problem}.")
+            return None
         entry = self.exportable_panels()
         if not entry or self.fs_correction_target() is None:
             QMessageBox.warning(self, "Fermi-surface correction",
@@ -501,6 +506,13 @@ class ViewerWindow(FunctionsMenuMixin, QMainWindow):
             existing.raise_()
             existing.activateWindow()
             return existing
+        problem = _energy_axis_problem(self)
+        if problem:
+            QMessageBox.information(self, "Fermi level fitting",
+                                    f"There is no Fermi edge to fit here: {problem}.")
+            if bound:
+                self.close()
+            return None
         try:
             dialog = FermiFitDialog(self)
         except ValueError as exc:
@@ -4982,6 +4994,14 @@ class ContourWindow(ViewerWindow):
         from arpes_viewer.ui.common import jobs
         from arpes_viewer.tools.momentum.kspace import convert_map
 
+        from arpes_viewer.loader import registry
+        problem = registry.k_conversion_problem(self.data.scan)
+        if problem and self.first_axis_is_an_angle():
+            QMessageBox.information(
+                self, "k conversion",
+                f"This map cannot be converted to momentum: {problem}.")
+            self._conversion_over()
+            return None
         if not self.first_axis_is_an_angle():
             role = self.data.scan.info.get("axis0.role", "not an angle")
             QMessageBox.information(
@@ -6180,6 +6200,35 @@ def output_energy(energy, settings: dict, shifted: float):
     return energy - offset - float(ef), float(ef) + offset
 
 
+# What a saved slice's axes are, when they are not a cut's (angle, energy):
+# the panels whose slices must not be handed to k conversion or to the
+# Fermi-edge tools, and why.
+_SLICE_FLAGS = {
+    "ConstE_contour": {"scan.no_energy_axis":
+                       "a constant-energy slice: both of its axes are angles"},
+    "SpatialMap": {"scan.no_angle_axis": "a spatial image: its axes are positions",
+                   "scan.no_energy_axis": "a spatial image: its axes are positions"},
+}
+
+
+def slice_source_info(info, panel: str) -> dict:
+    """The information a slice saved from ``panel`` carries: its source's,
+    plus what its own axes are not (``scan.no_angle_axis`` /
+    ``scan.no_energy_axis``), so the slice is refused by the tools that need
+    an angle or an energy axis."""
+    info = dict(info or {})
+    info.update(_SLICE_FLAGS.get(str(panel), {}))
+    return info
+
+
+def _energy_axis_problem(window):
+    """Why the data of ``window`` has no energy axis for a Fermi edge, or
+    None (``loader.registry.energy_axis_problem``)."""
+    from arpes_viewer.loader import registry
+    data = getattr(window, "data", None)
+    return registry.energy_axis_problem(data.scan) if data is not None else None
+
+
 def cut_k_conversion_blocked(data):
     """Why this cut cannot be converted from angle to momentum, or None.
 
@@ -6191,6 +6240,10 @@ def cut_k_conversion_blocked(data):
     whose axis means nothing. Checked from the metadata the producers leave
     behind rather than guessed from the numbers.
     """
+    from arpes_viewer.loader import registry
+    problem = registry.k_conversion_problem(data.scan)
+    if problem:
+        return problem
     info = dict(getattr(data.scan, "info", {}) or {})
     if any(str(key).startswith("kcut.") for key in info):
         return "this cut is already in momentum"
