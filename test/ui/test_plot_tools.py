@@ -50,9 +50,12 @@ def test_viewer_plot_tools_draw_edit_and_remove_guides(app):
 
     dialog.list.setCurrentRow(-1)
     dialog.kind_combo.setCurrentIndex(dialog.kind_combo.findData("angled"))
-    dialog.angle_box.setValue(30)
+    dialog.angle_box.setValue(29)
     angled = dialog.add()
-    assert angled.item.angle == pytest.approx(30)
+    # from the vertical (the slit, as on an ANTARES map), lower left to
+    # upper right positive: pyqtgraph's angle from the horizontal is 61
+    assert angled.item.angle == pytest.approx(61)
+    assert "+29° from vertical" in angled.describe()
     dialog.list.setCurrentRow(-1)
     dialog.kind_combo.setCurrentIndex(dialog.kind_combo.findData("text"))
     dialog.text_edit.setText("Γ")
@@ -91,3 +94,18 @@ def test_frozen_slice_names_figure_composer_apart_from_plot_tools(app):
     assert figure.open_tools().isVisible()      # beside the page, not a dialog
     figure.close()
     window.close()
+
+
+def test_an_angled_guide_is_measured_from_the_vertical(app):
+    from arpes_viewer.ui.viewers.plot_tools import Guide, draw_guides
+    assert Guide(kind="angled", angle=0).line_angle() == pytest.approx(90)
+    assert Guide(kind="angled", angle=29).line_angle() == pytest.approx(61)
+    assert Guide(kind="angled", angle=-29).line_angle() == pytest.approx(119)
+    # drawn on an export: +45 through the centre runs lower left to upper
+    # right (image rows go downwards)
+    blank = np.zeros((101, 101, 4), np.uint8)
+    out = draw_guides(blank, [Guide(kind="angled", x=0, y=0, angle=45,
+                                    color="#ffffff", style="solid", width=2)],
+                      x_range=(-1, 1), y_range=(-1, 1))
+    assert out[10, 90, 0] > 0 and out[90, 10, 0] > 0      # upper right, lower left
+    assert out[10, 10, 0] == 0 and out[90, 90, 0] == 0

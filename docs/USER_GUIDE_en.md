@@ -2,7 +2,7 @@
 
 *[中文版 / Chinese version](USER_GUIDE_zh.md) · [Version française](USER_GUIDE_fr.md)*
 
-*Last updated: 16 November 2026 — for ARPES viewer v1.3.5*
+*Last updated: 2 December 2026 — for ARPES viewer v1.3.6*
 
 The version and its date are in the main window's title bar and on its last
 line. Bug reports, questions and the latest version:
@@ -2731,7 +2731,7 @@ If the program does not start at all, the launcher's log
 ## 8.4 Versions and updates
 
 The title bar and the main panel's last line show the version and its date
-(`ARPES viewer v1.3.5 (updated 2026-11-16)`). What changed in each version,
+(`ARPES viewer v1.3.6 (updated 2026-12-02)`). What changed in each version,
 and why, is in the [CHANGELOG](../CHANGELOG.md).
 
 To update a pip installation:

@@ -12,6 +12,28 @@ file is the record of how it got that way.
 
 ---
 
+## 1.3.6 — 2026-12-02
+
+Viewer windows open where they were last put; the plot tools' angled line
+measured as on an ANTARES map.
+
+- **Viewer windows remember where they were moved** (reported by a user:
+  the SPEM spectrum opened to the right of its map, partly off a narrow
+  screen, and every window had to be dragged into place each time). The
+  first window of a kind (cut, map, SPEM map, SPEM spectrum...) still opens
+  where the system puts it (the centre of the screen), and a SPEM spectrum
+  to the right of its map, but now kept on the screen. Once a window of a
+  kind has been moved, the next one opens at that place, kept between
+  sessions (`window_positions.json` in the settings folder;
+  `ui/common/placement.py`). A place no longer on any screen (a monitor
+  unplugged) is ignored; a window opened onto another of its kind still
+  there is shifted down and right, so it does not hide it.
+- **Plot tools, *Line at an angle*: the angle is now from the vertical**
+  (the slit's direction on an ANTARES map), positive for a line from lower
+  left to upper right, so that the number is the turn of SRn that brings
+  the line onto the slit: a line at +29° is aligned by turning SRn from
+  120° to 149°. It was from the horizontal, counter-clockwise.
+
 ## 1.3.5 — 2026-11-16
 
 Two more readers, the kz alignment by hand or from a reference, and every
