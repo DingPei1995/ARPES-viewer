@@ -72,7 +72,7 @@ as a publication figure.
 ## Installing and starting
 
 Needs Python 3.9+. With pip, which installs PyQt5, pyqtgraph, numpy,
-h5py and scipy with it:
+h5py, scipy and Pillow with it:
 
 ```
 pip install arpes-viewer

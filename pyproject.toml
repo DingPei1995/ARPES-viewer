@@ -17,6 +17,8 @@ dependencies = [
     "numpy>=1.20",
     "scipy>=1.6",
     "h5py>=3.0",
+    # PNG / TIFF / JPEG export of pictures and figures (tools/output/export.py)
+    "Pillow>=8.0",
 ]
 keywords = ["ARPES", "photoemission", "synchrotron", "band structure", "Fermi surface"]
 classifiers = [
@@ -27,6 +29,10 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Physics",
     "Topic :: Scientific/Engineering :: Visualization",
 ]
+
+[project.optional-dependencies]
+# what `python -m pytest` needs besides the program: pip install -e ".[test]"
+test = ["pytest>=7"]
 
 [project.urls]
 Homepage = "https://github.com/DingPei1995/ARPES-viewer"

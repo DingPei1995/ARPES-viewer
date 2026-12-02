@@ -124,8 +124,13 @@ subpackages group modules by what they are for.
 ## Tests
 
 ```
+pip install -e ".[test]"
 python -m pytest
 ```
+
+The first line installs the program's dependencies (PyQt5, pyqtgraph,
+numpy, scipy, h5py, Pillow) and pytest; nothing else is needed (no
+pytest-qt: each GUI test module makes its own QApplication).
 
 from this folder. 859 of them, no display needed -- `conftest.py` puts the
 project root on `sys.path` and pins `QT_QPA_PLATFORM=offscreen`, and

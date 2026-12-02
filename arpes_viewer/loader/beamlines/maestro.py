@@ -143,11 +143,6 @@ def _is_angle_motor(name: str) -> bool:
                for word in ("defl", "deflection", "theta", "tilt", "phi"))
 
 
-def _is_spatial_motor(name: str) -> bool:
-    label = name.casefold()
-    return label in _X_NAMES or label in _Y_NAMES
-
-
 def _text(value) -> str:
     if isinstance(value, bytes):
         return value.decode("utf-8", errors="replace")
