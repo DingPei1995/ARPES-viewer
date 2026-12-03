@@ -101,6 +101,39 @@ def test_the_experiment_log_has_the_fixed_piezo_position(tmp_path, qapp):
     assert cells["Deflector"] == "-1/1/1"
 
 
+def test_the_plain_PI_group_of_a_deflector_cut_is_read(tmp_path, qapp):
+    """A DeflX line scan (S2_2026-12-03_06-25-55) keeps the piezo stage in
+    ``ANTARES/PI/PI_X`` / ``PI_Y`` / ``PI_Z``: the metadata and the log
+    carry them."""
+    from arpes_viewer.tools.output import explog as EL
+    from arpes_viewer.ui.viewers.widgets import NxsData
+    path = str(tmp_path / "S2_cut.nxs")
+    with h5py.File(path, "w") as f:
+        g = _map_entry(f)
+        del g["ANTARES/i12-m-cx1-ex-pi"]
+        for axis, value in (("X", 142.0), ("Y", 156.0), ("Z", 150.0)):
+            g[f"ANTARES/PI/PI_{axis}"] = np.array([value])
+    with h5py.File(path, "r") as f:
+        motors = _read_fourd_info(f, "MapCut_0001")
+    assert (motors["fine_x"], motors["fine_y"], motors["fine_z"]) == (142.0, 156.0, 150.0)
+    data = NxsData.acquire(path, "MapCut_0001")
+    try:
+        template = EL.antares_template()
+        cells = dict(zip(template.headers(), EL.row(template, data)))
+    finally:
+        data.close()
+    assert cells["PIX[um]"] == "142" and cells["PIY[um]"] == "156"
+
+
+def test_the_stage_group_wins_over_the_plain_PI_group(tmp_path):
+    path = str(tmp_path / "both.nxs")
+    with h5py.File(path, "w") as f:
+        g = _map_entry(f)
+        g["ANTARES/PI/PI_X"] = np.array([1.0])
+    with h5py.File(path, "r") as f:
+        assert _read_fourd_info(f, "MapCut_0001")["fine_x"] == 150.0
+
+
 def _edc_scan(path, points=4):
     st = np.linspace(1.0, 2.5, 4)[:points]
     energy = np.linspace(90.0, 91.0, 11)

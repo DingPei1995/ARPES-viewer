@@ -461,7 +461,8 @@ def _read_fourd_info(f: h5py.File, g: str) -> dict:
     The beamline's COOX files have these only in some entries; the files of
     ANTARES Python Control (srv11/srv12) have every motor in every entry,
     read at the start of the scan step, the scanned ones at the entry's
-    first point."""
+    first point. A file with a plain ``ANTARES/PI/PI_{X,Y,Z}`` group has
+    the stage read from there instead."""
     out = {}
     for device, label in _MOTOR_GROUPS:
         value = _motor_minus_offset(f, g, device)
@@ -474,6 +475,20 @@ def _read_fourd_info(f: h5py.File, g: str) -> dict:
         for axis in ("x", "y", "z"):
             if axis in names:
                 value = _read_opt(f, f"{g}/ANTARES/i12-m-cx1-ex-pi/{names[axis]}")
+                if value is not None:
+                    out[f"fine_{axis}"] = _scalarize(value)
+
+    # The older COOX files record the piezo stage in a plain ``ANTARES/PI``
+    # group instead (``PI_X`` / ``PI_Y`` / ``PI_Z``, micrometres), for a
+    # deflector cut or any other scan that does not move it. Only filled
+    # where the stage group above gave nothing.
+    legacy = f.get(f"{g}/ANTARES/PI")
+    if isinstance(legacy, h5py.Group):
+        names = {str(k).casefold(): k for k in legacy.keys()}
+        for axis in ("x", "y", "z"):
+            key = names.get(f"pi_{axis}")
+            if key is not None and f"fine_{axis}" not in out:
+                value = _read_opt(f, f"{g}/ANTARES/PI/{key}")
                 if value is not None:
                     out[f"fine_{axis}"] = _scalarize(value)
     return out

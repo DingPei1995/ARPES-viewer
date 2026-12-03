@@ -39,6 +39,12 @@ EDC-based SPEM opens as the x–y–energy map it is.
   detector images (both) and momentum-microscope maps (no angle axis);
   slices saved from a constant-energy contour (no energy axis) or a
   spatial map (both).
+- **PIX / PIY of a scan that does not move them** (a deflector cut such as
+  `S2_2026-12-03_06-25-55`): the COOX files keep the piezo stage in a plain
+  `ANTARES/PI/PI_X`, `PI_Y`, `PI_Z` group, which was not read. It now is
+  (`fine_x/y/z`, micrometres, as from `i12-m-cx1-ex-pi`, which wins when
+  both exist), so the metadata and the Auto experiment log's PIX / PIY
+  columns are filled for every ANTARES scan.
 - **An EDC-based SPEM is a map** (x, y, energy; `<entry>#edc`, the first
   axis a position): ANTARES Python Control kept a two-motor scan's EDCs
   flat, in the order measured, where nothing read them; it now writes them
