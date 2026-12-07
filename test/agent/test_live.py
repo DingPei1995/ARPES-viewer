@@ -1009,3 +1009,19 @@ def test_exp_log_logs_rows_and_files_on_disk(program, tmp_path):
         rows = list(csv.reader(handle))
     assert rows == [["File Name", "Data Type"], ["map1", "Map"],
                     ["a", "Cut"], ["b", "Cut"]]
+
+
+def test_per_point_values_of_a_scan(program, tmp_path):
+    """L.per_point: the values recorded at every point, as Experiment info's
+    Per-point values window; none for data that recorded none."""
+    import h5py
+    from arpes_viewer.ui.common.live import Live
+    from test.loaders.test_antares_per_point import TC, _recorded_map
+    path = tmp_path / "map.nxs"
+    _recorded_map(str(path))
+    L = Live(program)
+    [added] = L.add_files(str(path))["added"]
+    table = L.per_point(added)
+    assert table["columns"][:3] == ["point", "deflx", TC] and table["points"] == 3
+    assert table["values"][TC] == [20.0, 21.0, 22.5]
+    assert L.per_point("cut1")["columns"] == []

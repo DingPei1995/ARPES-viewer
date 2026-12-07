@@ -846,6 +846,148 @@ def _short_name(name: str) -> str:
     return parts[-1] if parts else str(name or "")
 
 
+#: The attribute ANTARES Python Control puts on a dataset of values it read at
+#: every scan point (its "Data format": a temperature, the ring current...).
+PER_POINT_ATTR = "recorded"
+#: The key of a per-point table that says how many position columns follow
+#: its "point" column (not a column itself).
+PER_POINT_POSITIONS = "_positions"
+
+
+def _read_per_point(f: h5py.File, g: str) -> dict:
+    """The values recorded at every scan point, as columns of one table:
+    ``{column: 1-D array}``, one row per point measured, the scanned
+    positions first. Empty when the entry has none (COOX's files, and
+    Python Control's when nothing was asked for).
+
+    Python Control writes them as ``scan_data/data_NN`` with the attribute
+    :data:`PER_POINT_ATTR` and the Tango attribute as ``long_name``: one value
+    per point on the scan's grid -- ``[point]`` for a one-motor scan,
+    ``[y][x]`` beside a spatial cube (case 2), ``[x][y]`` among the sensors of
+    a two-motor scan. Rows run in the order measured (the slow axis
+    outside); points not measured (all NaN) are left out."""
+    group = f.get(f"{g}/scan_data")
+    if not isinstance(group, h5py.Group):
+        return {}
+    recorded = []
+    for key in sorted(group.keys()):
+        item = group[key]
+        if isinstance(item, h5py.Dataset) and PER_POINT_ATTR in item.attrs \
+                and np.issubdtype(item.dtype, np.number):
+            recorded.append((_attr_text(item, "long_name") or key,
+                             np.asarray(item[()], dtype=float)))
+    if not recorded:
+        return {}
+    shape = recorded[0][1].shape
+    recorded = [(name, v) for name, v in recorded if v.shape == shape]
+    columns = {}
+
+    def actuator(path):
+        item = f.get(path)
+        if not isinstance(item, h5py.Dataset):
+            return None, None
+        return (_attr_text(item, "long_name") or path.rsplit("/", 1)[-1],
+                np.asarray(item[()], dtype=float).ravel())
+
+    def trajectory(index):
+        t = f"{g}/scan_config/trajectory/actuator_{index}_1"
+        try:
+            values = inclusive_range(_read(f, f"{t}/from"), _read(f, f"{t}/delta"),
+                                     _read(f, f"{t}/to"))
+        except (KeyError, TypeError, ValueError):
+            return None, None
+        name = _decode(_read_opt(f, f"{t}/name")) or f"actuator_{index}_1"
+        return str(name), values
+
+    if len(shape) == 1:
+        name, values = actuator(f"{g}/scan_data/actuator_1_1")
+        if values is not None and values.size == shape[0]:
+            columns[_short_name(name)] = values
+        stack = np.array([v for _n, v in recorded])
+    elif len(shape) == 2:
+        spatial = f"{g}/scan_data/data_12" in f            # case 2: [y][x]
+        if spatial:
+            (xn, xs), (yn, ys) = trajectory(1), trajectory(2)
+            ny, nx = shape
+            grids = [v.T for _n, v in recorded]                # -> [x][y]
+        else:                                                   # [x][y]
+            (yn, ys), (xn, xs) = (actuator(f"{g}/scan_data/actuator_1_1"),
+                                  actuator(f"{g}/scan_data/actuator_2_1"))
+            nx, ny = shape
+            grids = [v for _n, v in recorded]
+        ix, iy = np.meshgrid(np.arange(nx), np.arange(ny), indexing="ij")
+        if xs is not None and xs.size == nx:
+            columns[_short_name(xn)] = xs[ix.ravel()]
+        if ys is not None and ys.size == ny:
+            columns[_short_name(yn)] = ys[iy.ravel()]
+        stack = np.array([v.ravel() for v in grids])
+    else:
+        return {}
+    measured = np.isfinite(stack).any(axis=0)
+    out = {"point": np.arange(1, stack.shape[1] + 1)[measured].astype(float)}
+    out.update({k: v[measured] for k, v in columns.items()})
+    for (name, _v), row in zip(recorded, stack):
+        out[name] = row[measured]
+    out[PER_POINT_POSITIONS] = len(columns)
+    return out
+
+
+def _read_phd_per_point(f: h5py.File, members: "list[str]") -> dict:
+    """The per-point table of a photon-energy scan: one row per frame (one
+    entry each), the photon energy, then the values Python Control recorded
+    at that point (datasets of the entry's ANTARES group marked
+    :data:`PER_POINT_ATTR`). Empty when none is marked."""
+    rows = []
+    names = []
+    for k, member in enumerate(members):
+        values = {}
+        antares = f.get(f"/{member}/ANTARES")
+        if isinstance(antares, h5py.Group):
+            def visit(_name, item):
+                if isinstance(item, h5py.Dataset) and PER_POINT_ATTR in item.attrs:
+                    try:
+                        values[_attr_text(item, "long_name") or item.name] = float(np.ravel(item[()])[0])
+                    except (TypeError, ValueError):
+                        pass
+            antares.visititems(visit)
+        for name in values:
+            if name not in names:
+                names.append(name)
+        mbs = _phd_group(f, "/" + member)
+        try:
+            hv = _phd_hv(f, "/" + member, mbs) if mbs else float("nan")
+        except Exception:                                       # noqa: BLE001 (a frame without hv)
+            hv = float("nan")
+        rows.append((k + 1, hv, values))
+    if not names:
+        return {}
+    out = {"point": np.array([r[0] for r in rows], dtype=float),
+           "hv": np.array([r[1] for r in rows], dtype=float)}
+    for name in names:
+        out[name] = np.array([r[2].get(name, np.nan) for r in rows], dtype=float)
+    out[PER_POINT_POSITIONS] = 1
+    return out
+
+
+def per_point_summary(per_point: dict) -> dict:
+    """One info row per recorded value: ``"first..last (min, max, N points)"``,
+    so Experiment info and the experiment log show at a glance what changed.
+    The point number and the scanned positions (the columns before the
+    recorded ones, :data:`PER_POINT_POSITIONS`) are not summed up."""
+    out = {}
+    skip = int(per_point.get(PER_POINT_POSITIONS, 0)) if per_point else 0
+    names = [n for n in per_point if n != PER_POINT_POSITIONS]
+    for name in names[1 + skip:]:
+        values = np.asarray(per_point[name], dtype=float)
+        good = values[np.isfinite(values)]
+        if not good.size:
+            out[f"PerPoint.{name}"] = "not read"
+            continue
+        out[f"PerPoint.{name}"] = (f"{good[0]:.6g}..{good[-1]:.6g} (min {good.min():.6g}, "
+                                   f"max {good.max():.6g}, {good.size} points)")
+    return out
+
+
 #: The read-back positions of the scanned motors, which the first files of
 #: ANTARES Python Control (until 2026-12-02) wrote among the sensors: not a
 #: signal (the motors' positions are the actuators), so not listed.
@@ -1713,6 +1855,8 @@ def load_soleil_nxs(path: str, entry: Optional[str] = None,
             members = None
         if members is not None:
             scan = _parse_phd(f, members, progress=progress)
+            scan.per_point = _read_phd_per_point(f, members)
+            scan.info.update(per_point_summary(scan.per_point))
             scan.info["_group"] = "/" + _phd_prefix(members) + PHD_WILDCARD
             scan.info["_case"] = 6
             others = [t for t in top_level if t not in members]
@@ -1773,6 +1917,8 @@ def load_soleil_nxs(path: str, entry: Optional[str] = None,
         if scan.kind != "unsupported" and case != 5:
             scan.info.update(_read_common_info(f, g))
             scan.fourd_info.update(_read_fourd_info(f, g))
+            scan.per_point = _read_per_point(f, g)
+            scan.info.update(per_point_summary(scan.per_point))
         scan.info["_group"] = g + (f"#{sensor}" if sensor else "")
         scan.info["_case"] = case
         if len(top_level) > 1:

@@ -18,6 +18,22 @@ Data that is not an angle-resolved cut or map is now recognised as such,
 and refused by the tools that would give it a meaning it does not have; an
 EDC-based SPEM opens as the x–y–energy map it is.
 
+- **Values recorded at every scan point** (2026-12-07; ANTARES Python
+  Control's new *Data format* can read any Tango attribute -- the sample
+  temperature, the ring current -- at every point, as the SOLEIL ScanServer
+  did). The ANTARES reader gives them as `scan.per_point`, a table with one
+  row per point measured (the point number, the scanned positions, then each
+  value; `scan_data/data_NN` marked `recorded`, and the marked values of each
+  frame of a photon-energy scan), and one `PerPoint.<attribute>` row each in
+  the metadata (`first..last`, min, max, points). **Experiment info** has a
+  *Per-point values...* button (enabled only when there are some) opening
+  the table in a window of its own, with a CSV export; agents read it with
+  `L.per_point`. The **experiment log**'s temperature column (T /K) writes
+  `first..last` when the temperature was recorded at every point, the
+  single value otherwise. The single value at the start stays in the
+  ANTARES group (Python Control writes it there too), so Experiment info's
+  fields and the log's other columns are unchanged, and COOX's files read
+  exactly as before.
 - **Not every 2-D or 3-D dataset is a cut or a map** (a bug found while
   reading the files of ANTARES Python Control): an image of a sensor
   against two motors, the EDCs of a motor scan, a momentum-microscope
