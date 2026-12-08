@@ -25,16 +25,23 @@ hand and guesses the elements in a window of its own.
   *Export* button -- it was not dropped, since the figure composer does not
   keep guide lines, the BZ overlay or EPS axes; *Remove the box* is gone:
   a single click on the picture dismisses a SPEM box, as on a desktop.
+- **The wheel zooms out no further than the whole picture** (owner's
+  request): zoomed out all the way, a plot is exactly as it opened, and no
+  blank shows beyond the data's edges -- before, it shrank to a speck that
+  was hard to zoom back to.
 - **Swap axes** (owner's request) replaces the spatial map's *Swap X Y*: in
   the Datasets box, for any dataset, it exchanges any two axes (values,
   axis values and labels) into a new row; for agents `L.swap_axes`.
 - **Core-level check, redesigned** (owner's request):
-  - nothing is asked on opening: E_F is fitted on the data (hν − W where
-    the window does not hold the edge) and the raw angle-integrated EDC is
-    shown on the binding-energy scale -- the automatic peak search and
-    assignment, which often went wrong, are no longer run;
+  - the elements are no longer asked for on opening, only the Fermi level
+    (the dialog comes with E_F fitted on the edge, or hν − W, to check);
+    then the raw angle-integrated EDC is shown on the binding-energy scale
+    -- the automatic peak search and assignment, which often went wrong,
+    are no longer run;
   - peaks are marked by hand only: *Click to add peak* (refined by a local
-    fit), then dragged to move; typing an energy and *Add* is gone;
+    fit), then dragged to move; typing an energy and *Add* is gone. A
+    peak's line runs up to the spectrum only, with its label above the
+    peak, not across the whole plot;
   - a separate **Elements** window, beside it, guesses the elements from
     the marked peaks: the sample's elements are typed there, so the others
     read as contamination; spin-orbit doublets count -- both components of a

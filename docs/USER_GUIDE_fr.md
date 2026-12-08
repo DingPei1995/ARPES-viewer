@@ -716,8 +716,10 @@ côte une carte, ses coupes et un autre fichier.
   l'image. Saisissez une position dans la ligne **Cursor** et appuyez sur
   Entrée pour l'y placer exactement.
 - **La souris ne fait jamais glisser les données.** Zoomez avec la
-  **molette** (sur un axe : cet axe seul) ; **Reset** dans la ligne du haut
-  montre de nouveau tout. Un glissé déplace ce qui est
+  **molette** (sur un axe : cet axe seul) ; le zoom arrière s'arrête à l'image
+  entière, telle qu'à l'ouverture, sans jamais montrer de vide au-delà des
+  bords des données : la molette seule y ramène toujours ; **Reset** dans la
+  ligne du haut le fait d'un coup. Un glissé déplace ce qui est
   dessiné sur l'image — le curseur, une ligne de repère ou de bande — et, sur un
   balayage spatial, trace le cadre d'intégration ([§3.7](#37-balayages-résolus-spatialement-nano-arpes)) ; ailleurs, il
   ne fait rien.
@@ -1260,10 +1262,16 @@ coupe a été mesurée.
 
 Un balayage large des niveaux de cœur est lui aussi listé comme une coupe.
 Sélectionnez-le et appuyez sur panneau → Basic → **Core-level check...** pour
-savoir d'où viennent ses pics. Rien n'est demandé : E_F est ajusté sur le
-bord de Fermi (hν − W si la fenêtre ne le contient pas ; la ligne au-dessus
-du graphe dit lequel), et la fenêtre montre l'**EDC brute intégrée en
-angle** sur un axe d'énergie de liaison. Aucun pic n'est cherché ni nommé
+savoir d'où viennent ses pics. Le **niveau de Fermi** est d'abord
+demandé : le dialogue s'ouvre avec E_F ajusté sur le bord de Fermi (hν − W
+si la fenêtre ne le contient pas). Corrigez l'énergie de photon, le travail
+de sortie ou E_F s'ils sont faux (la ligne verte se fait glisser) ; un
+hν − E_F loin de 4–5 eV signale une énergie de photon fausse. Après
+**Continue**, la fenêtre montre l'**EDC brute intégrée en angle** sur un
+axe d'énergie de liaison.
+
+![Référence en énergie](images/core_level_reference.png)
+ Aucun pic n'est cherché ni nommé
 automatiquement : vous les marquez, et une seconde fenêtre à côté devine ce
 qu'ils sont.
 
@@ -1271,8 +1279,8 @@ qu'ils sont.
 
 **Marquer les pics.** Avec **Click to add peak** actif (c'est le cas à
 l'ouverture), un clic sur le graphe marque un pic ; sa position est affinée
-par un ajustement local. Chaque pic est une ligne verticale avec son numéro
-et sa supposition : **faites-la glisser** pour déplacer le pic (il reste là
+par un ajustement local. Chaque pic est une ligne qui monte du bas du graphe
+jusqu'au spectre, avec son numéro et sa supposition au-dessus : **faites-la glisser** pour déplacer le pic (il reste là
 où vous le lâchez). **Remove selected** retire les pics sélectionnés dans le
 tableau sous le graphe, **Clear** les retire tous. **Log counts** montre les
 raies faibles à côté d'une forte. **Energy reference...** vérifie ou change

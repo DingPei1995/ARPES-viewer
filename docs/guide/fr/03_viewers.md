@@ -30,8 +30,10 @@ côte une carte, ses coupes et un autre fichier.
   l'image. Saisissez une position dans la ligne **Cursor** et appuyez sur
   Entrée pour l'y placer exactement.
 - **La souris ne fait jamais glisser les données.** Zoomez avec la
-  **molette** (sur un axe : cet axe seul) ; **Reset** dans la ligne du haut
-  montre de nouveau tout. Un glissé déplace ce qui est
+  **molette** (sur un axe : cet axe seul) ; le zoom arrière s'arrête à l'image
+  entière, telle qu'à l'ouverture, sans jamais montrer de vide au-delà des
+  bords des données : la molette seule y ramène toujours ; **Reset** dans la
+  ligne du haut le fait d'un coup. Un glissé déplace ce qui est
   dessiné sur l'image — le curseur, une ligne de repère ou de bande — et, sur un
   balayage spatial, trace le cadre d'intégration ([§3.7](#37-balayages-résolus-spatialement-nano-arpes)) ; ailleurs, il
   ne fait rien.

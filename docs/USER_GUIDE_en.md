@@ -672,7 +672,9 @@ another file side by side.
   shown as a shaded band on the image. Type a position into the **Cursor**
   row and press Enter to put it exactly there.
 - **The mouse never drags the data.** Zoom with the **wheel** (over an axis:
-  that axis only); **Reset** in the top row shows all of it again. A drag moves what is drawn on the picture — the cursor, a guide or
+  that axis only). Zooming out stops at the whole picture, exactly as it
+  opened, and never shows blank space beyond the data's edges, so the wheel
+  alone always gets back; **Reset** in the top row does it at once. A drag moves what is drawn on the picture — the cursor, a guide or
   band line — and on a spatial scan draws the integration box ([§3.7](#37-spatially-resolved-scans-nano-arpes)); elsewhere it does
   nothing.
 - **EDC → list** / **MDC → list** put the curve on screen in the main list as
@@ -1169,9 +1171,15 @@ the only choice when only this cut was measured.
 
 A wide scan of the core levels is listed as a cut too. Select it and press
 tool panel → Basic → **Core-level check...** to find out what its peaks are.
-Nothing is asked: E_F is fitted on the Fermi edge (hν − W when the window
-does not hold it; the line above the plot says which), and the window shows
-the **raw angle-integrated EDC** on a binding-energy axis. No peak is
+First the **Fermi level** is asked for: the dialog opens with E_F fitted on
+the Fermi edge (hν − W when the window does not hold it). Change the photon
+energy, the work function or E_F if they are wrong (the green line can be
+dragged); a hν − E_F far from 4–5 eV means the photon energy is off. Press
+**Continue**, and the window shows the **raw angle-integrated EDC** on a
+binding-energy axis.
+
+![Energy reference](images/core_level_reference.png)
+ No peak is
 searched for or named automatically -- you mark them, and a second window
 beside it guesses what they are.
 
@@ -1179,7 +1187,8 @@ beside it guesses what they are.
 
 **Marking peaks.** With **Click to add peak** on (as it opens), a click on
 the plot marks a peak; its position is refined by a local fit. Each peak is
-a vertical line with its number and guess: **drag** it to move the peak
+a line from the bottom of the plot up to the spectrum, with its number and
+guess above it: **drag** it to move the peak
 (where you drop it is where it stays). **Remove selected** drops the peaks
 selected in the table under the plot, **Clear** drops them all. **Log
 counts** shows weak lines next to a strong one. **Energy reference...**
