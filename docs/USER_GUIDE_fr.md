@@ -286,6 +286,10 @@ plus faible que ceux d'avant (moins de la moitié : arrêté en cours
 d'acquisition) sont laissés de côté ; la barre d'état et le panneau
 Information (`incomplete.note`) disent combien et pourquoi. Les pas faibles
 au milieu d'un balayage viennent de l'échantillon et ne sont jamais touchés.
+Un **balayage spatial (SPEM)** arrêté en cours ne garde que ses **lignes
+complètes** (ou ses colonnes complètes, pour un balayage selon y) : la ligne
+en cours de mesure à l'arrêt et les lignes vides qui suivent sont laissées
+de côté, si bien que chaque pixel de la carte est une mesure.
 
 ## 1.5 Types de données
 
@@ -713,7 +717,13 @@ côte une carte, ses coupes et un autre fichier.
   donne la valeur sous le curseur et, sur une coupe, trace l'**EDC** (à
   droite) et la **MDC** (en dessous) passant par ce point. **EDC ±** /
   **MDC ±** intègrent sur une fenêtre, affichée comme une bande ombrée sur
-  l'image. Saisissez une position dans la ligne **Cursor** et appuyez sur
+  l'image. Ou cochez clic droit → **Integrate around the cursor** (juste
+  sous *Readout cursor*, grisé tant que le curseur est éteint ; absent des
+  images d'une carte) : les bandes apparaissent à deux points de part et
+  d'autre, et **glisser le bord d'une bande** l'élargit ou la rétrécit ;
+  décochez pour revenir à la ligne seule. Sur une carte
+  spatiale, il somme plutôt le spectre autour du curseur
+  ([§3.7](#37-balayages-résolus-spatialement-nano-arpes)). Saisissez une position dans la ligne **Cursor** et appuyez sur
   Entrée pour l'y placer exactement.
 - **La souris ne fait jamais glisser les données.** Zoomez avec la
   **molette** (sur un axe : cet axe seul) ; le zoom arrière s'arrête à l'image
@@ -931,20 +941,27 @@ balayage n'est lu que lorsque vous le demandez : **clic droit sur l'image**,
 puis
 
 - sur la carte, **Update the spectrum with this box** : la fenêtre du
-  spectre montre les spectres **sommés sur le cadre**. Le spectre reste
-  cette somme, même si vous déplacez le curseur, jusqu'à
-  **Spectrum at the cursor again** (même menu) ; il suit alors de nouveau le
-  curseur ;
+  spectre montre les spectres **sommés sur le cadre**. Dès que vous
+  déplacez le curseur de la carte vers un autre pixel, la somme est lâchée
+  et le spectre suit de nouveau le curseur ;
 - sur le spectre, **Update the map with this box** : la carte montre
   l'intensité de la **fenêtre (k, E)** choisie sur l'échantillon — c'est
-  ainsi qu'on repère un domaine ou le bord d'un flocon. **Full map again**
-  redonne la carte complète.
+  ainsi qu'on repère un domaine ou le bord d'un flocon. Déplacer le curseur
+  de lecture du spectre lui-même redonne la carte complète.
 
 Une fois l'intégration faite, le cadre disparaît, comme une sélection sur
 le bureau ; faites glisser de nouveau pour un autre. Un cadre dont vous ne voulez pas
 disparaît d'un **simple clic** n'importe où sur l'image, comme sur le bureau.
 Sur la carte, faites glisser le curseur de lecture rouge lui-même pour le
 déplacer ; un glissé ailleurs trace un cadre.
+
+**Un spectre sommé autour du curseur** — clic droit sur la carte →
+cochez **Integrate around the cursor** (grisé tant que le curseur est
+éteint) : le spectre est alors **sommé sur les pixels d'un cadre en tirets
+autour du curseur**, deux pixels de part et d'autre au départ, au lieu du
+seul pixel dessous. **Glissez l'une des huit poignées du cadre** pour le
+redimensionner autour du curseur ; il se cale sur des pixels entiers. Le
+cadre suit le curseur ; décochez pour revenir au seul pixel.
 
 **E vs position / k vs position** — deux cases sur la ligne au-dessus de
 la carte (une à la fois). Elles tracent, **à droite et sous la carte**, le spectre passant par

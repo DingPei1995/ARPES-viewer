@@ -150,7 +150,11 @@ facility. The steps never measured (no counts, or no value of the scanned
 axis) and a last step clearly weaker than the ones before it (below half
 of them: stopped part-way through its sweeps) are left out; the status bar
 and the Information panel (`incomplete.note`) say how many and why. Weak
-steps in the middle of a scan are the sample and are never touched.
+steps in the middle of a scan are the sample and are never touched. A
+**spatial (SPEM) scan** stopped part-way keeps only its **complete rows**
+(or complete columns, for a scan along y): the line being measured when it
+stopped and the empty ones after it are left out, so every pixel on the map
+is a measurement.
 
 ## 1.5 Data kinds
 
