@@ -138,7 +138,7 @@ def test_the_rest_of_the_menu_is_the_datasets_box_above_memory(launcher):
     panel = ui.ToolPanel
     assert [b.text() for b in ui.DatasetButtons.values()] == [
         "Experiment info", "Log format...", "Auto Exp. log", "Rename",
-        "Save", "Remove", "Session log..."]
+        "Save", "Remove", "Swap axes...", "Session log..."]
     # the log's format and the log itself, side by side
     fmt, log = ui.DatasetButtons["explogformat"], ui.DatasetButtons["explog"]
     rows = [ui.DatasetBox.layout().itemAt(i).layout()
@@ -149,6 +149,9 @@ def test_the_rest_of_the_menu_is_the_datasets_box_above_memory(launcher):
     trio = next(r for r in rows if r.indexOf(ui.DatasetButtons["rename"]) >= 0)
     assert [trio.indexOf(ui.DatasetButtons[n]) for n in
             ("rename", "save", "remove")] == [0, 1, 2]
+    # Swap axes beside the session log
+    last = next(r for r in rows if r.indexOf(ui.DatasetButtons["swapaxes"]) >= 0)
+    assert last.indexOf(ui.DatasetButtons["log"]) == 1
     layout = panel.layout()
     order = [layout.indexOf(w) for w in (ui.ToolTabs, ui.DatasetBox,
                                          ui.MemoryBox)]
