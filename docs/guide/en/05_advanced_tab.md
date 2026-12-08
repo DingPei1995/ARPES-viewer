@@ -35,7 +35,7 @@ floor between two bands — so read it beside the data, and take numbers
 from a fit.
 
 - **Source** and **Result** are shown side by side on the same scale, so you
-  can see when a setting has eaten the band. They pan and zoom together.
+  can see when a setting has eaten the band. They zoom together.
 - **Smooth first.** The second-derivative and curvature windows open with a
   tip: both amplify noise, so they usually work better on data smoothed
   first — run **Smooth...**, select its result in the list, and open the

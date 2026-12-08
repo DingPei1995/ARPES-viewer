@@ -2,7 +2,7 @@
 
 *[中文版 / Chinese version](USER_GUIDE_zh.md) · [Version française](USER_GUIDE_fr.md)*
 
-*Last updated: 2 December 2026 — for ARPES viewer v1.4.0*
+*Last updated: 8 December 2026 — for ARPES viewer v1.4.1*
 
 The version and its date are in the main window's title bar and on its last
 line. Bug reports, questions and the latest version:
@@ -666,6 +666,11 @@ another file side by side.
   (below) through that point. **EDC ±** / **MDC ±** integrate over a window,
   shown as a shaded band on the image. Type a position into the **Cursor**
   row and press Enter to put it exactly there.
+- **The mouse never drags the data.** Zoom with the **wheel** (over an axis:
+  that axis only); **Reset** in the top row (or *View all*) shows all of it
+  again. A drag moves what is drawn on the picture — the cursor, a guide or
+  band line — and on a spatial scan draws the integration box ([§3.7](#37-spatially-resolved-scans-nano-arpes)); elsewhere it does
+  nothing.
 - **EDC → list** / **MDC → list** put the curve on screen in the main list as
   a dataset of its own (see [§3.5](#35-curves-edcs-mdcs-and-the-curve-fit)).
 - **Right-click the image → Export** saves what the panel shows — data
@@ -851,27 +856,32 @@ readout cursor with EDC/MDC, Export). On the map, the **readout cursor**
 (on from the start) picks the point: drag it, or type a position in the
 **Cursor** row under the map. Closing either window closes both.
 
-**Selection box** — in the row above each picture. Tick it, drag the box
-(or type its corners **x0 y0 x1 y1**), then press **Refresh** (or Enter);
-nothing is computed until then, so a large scan is read only when you ask.
-Unticking the box hides it but keeps its corners — tick it again and it is
-back where it was — and keeps the **result**: the integration stays on
-screen until you press **Reset** (beside Refresh).
+**Integration box** — **drag** on either picture to draw a box, as on a
+desktop: a dashed, see-through rectangle opens from where you press the
+button to where you release it, and a new drag replaces it. Nothing is
+computed while you draw, so a large scan is read only when you ask:
+**right-click the picture** and choose
 
-- on the map, the spectrum window shows the spectra **summed over the box**.
-  The spectrum stays the box's sum, ticked or not, until **Reset**; then it
-  follows the cursor again;
-- on the spectrum, the map shows the intensity of the chosen **(k, E)
-  window** across the sample — how a domain or a flake edge is found.
-  **Reset** gives the full map back.
+- on the map, **Update the spectrum with this box**: the spectrum window
+  shows the spectra **summed over the box**. It stays the box's sum, even
+  when you move the cursor, until **Spectrum at the cursor
+  again** (same menu); then it follows the cursor again;
+- on the spectrum, **Update the map with this box**: the map shows the
+  intensity of the chosen **(k, E) window** across the sample — how a domain
+  or a flake edge is found. **Full map again** gives the full map back.
 
-**E vs position / k vs position** — two tick boxes on the row under the
-selection box (one at a time). They draw, **beside and under the map**, the spectrum through the
+Once the integration is done the box disappears, as a desktop selection
+does; drag again for another one. **Remove the box** (same menu) takes away
+a box you do not want to use. On the map, drag the red readout cursor itself to move it; a drag
+anywhere else draws a box.
+
+**E vs position / k vs position** — two tick boxes on the row above the map
+(one at a time). They draw, **beside and under the map**, the spectrum through the
 cursor against each spatial axis: energy (or k) against position, sharing
 the map's axes. Two **dashed lines** appear on the spectrum: the band of k
 (for E vs position) or of energy (for k vs position) the picture is
 integrated over. Drag the lines (the shaded band between them does not take
-the mouse, so a selection box under it can still be dragged), or type
+the mouse, so a box can still be drawn there), or type
 **from / to** in the **Band** boxes above the spectrum. The window grows to
 make room for the pictures beside and under the map, so the map keeps its
 size, and shrinks back when they go.
@@ -1412,7 +1422,7 @@ floor between two bands — so read it beside the data, and take numbers
 from a fit.
 
 - **Source** and **Result** are shown side by side on the same scale, so you
-  can see when a setting has eaten the band. They pan and zoom together.
+  can see when a setting has eaten the band. They zoom together.
 - **Smooth first.** The second-derivative and curvature windows open with a
   tip: both amplify noise, so they usually work better on data smoothed
   first — run **Smooth...**, select its result in the list, and open the
@@ -2731,7 +2741,7 @@ If the program does not start at all, the launcher's log
 ## 8.4 Versions and updates
 
 The title bar and the main panel's last line show the version and its date
-(`ARPES viewer v1.4.0 (updated 2026-12-02)`). What changed in each version,
+(`ARPES viewer v1.4.1 (updated 2026-12-08)`). What changed in each version,
 and why, is in the [CHANGELOG](../CHANGELOG.md).
 
 To update a pip installation:

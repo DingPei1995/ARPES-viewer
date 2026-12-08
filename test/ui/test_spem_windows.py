@@ -1,5 +1,6 @@
 """The SPEM viewer as two windows: the spatial map and its spectrum (the
-cut viewer), the selection boxes above them that integrate on Refresh only,
+cut viewer), the boxes dragged out on them that integrate from the
+right-click menu only,
 the spectra against position beside and under the map, and the two closing
 together.
 
@@ -70,58 +71,170 @@ def test_moving_the_cursor_moves_the_spectrum(window):
     assert "4" in window.cut_window.slice_label()
 
 
-def test_no_selection_or_profile_in_the_right_click_menu(window):
-    for view in (window.spatial_view, window.cut_window.view):
-        texts = [a.text() for a in view.view_box.menu.actions()]
-        assert not any("Selection" in t or "Integrate" in t or "profile" in t.lower()
-                       or "Stack" in t for t in texts), texts
+def _menu_texts(view):
+    return [a.text() for a in view.view_box.menu.actions()]
 
 
-def test_spatial_box_integrates_only_on_refresh(window):
+def test_the_box_entries_in_the_right_click_menu(window):
+    spatial, spectrum = window.spatial_view, window.cut_window.view
+    assert "Update the spectrum with this box" in _menu_texts(spatial)
+    assert "Spectrum at the cursor again" in _menu_texts(spatial)
+    assert "Update the map with this box" in _menu_texts(spectrum)
+    assert "Full map again" in _menu_texts(spectrum)
+    for view in (spatial, spectrum):
+        texts = _menu_texts(view)
+        assert "Remove the box" in texts
+        assert not any("Selection" in t or "profile" in t.lower() or "Stack" in t
+                       for t in texts), texts
+    # no box yet: nothing to apply, nothing to leave
+    box = window.selection_box
+    box._sync_menu()
+    assert not box.action_apply.isEnabled()
+    assert not box.action_reset.isEnabled()
+    # the old row of checkbox, corners and Refresh is gone
+    assert not hasattr(window, "selection_bar")
+    assert not window.spatial_panel.selection_row_enabled
+
+
+def test_spatial_box_integrates_only_from_the_menu(window):
     scan = window.data.scan
-    bar = window.selection_bar
+    box = window.selection_box
     before = np.array(window.cut_window.view.last_frame)
-    bar.set_corners(1, 11, 3, 12, apply=False)
-    # placed, not applied: nothing computed yet
+    box.set_corners(1, 11, 3, 12, apply=False)
+    # drawn, not applied: nothing computed yet
     np.testing.assert_allclose(window.cut_window.view.last_frame, before)
-    assert bar.note.text()
-    bar.refresh()
+    box._sync_menu()
+    assert box.action_apply.isEnabled()
+    box.action_apply.trigger()
     expected = scan.value4d[1:3, 1:4].sum(axis=(0, 1))
     np.testing.assert_allclose(window.cut_window.view.last_frame, expected)
-    assert not bar.note.text()
-    # while the sum is shown, the cursor does not replace it ...
+    # used, the box goes, as a desktop selection does
+    assert window.spatial_view.selection_roi is None
+    box._sync_menu()
+    assert not box.action_apply.isEnabled()
+    # while the sum is shown, the cursor does not replace it
     window._on_cursor_moved(0, 0)
     np.testing.assert_allclose(window.cut_window.view.last_frame, expected)
-    # ... not even once the box is unticked: the result is kept
-    bar.checkbox.setChecked(False)
-    np.testing.assert_allclose(window.cut_window.view.last_frame, expected)
-    assert "Reset" in bar.note.text()
     window._on_cursor_moved(0, 1)
     np.testing.assert_allclose(window.cut_window.view.last_frame, expected)
-    # Reset: back to the pixel under the cursor, and following it again
-    bar.reset_button.click()
+    # back to the pixel under the cursor, and following it again
+    assert box.action_reset.isEnabled()
+    box.action_reset.trigger()
     np.testing.assert_allclose(window.cut_window.view.last_frame, scan.value4d[0, 1])
-    assert not bar.reset_button.isEnabled()
+    assert not box.action_reset.isEnabled()
     window._on_cursor_moved(2, 2)
     np.testing.assert_allclose(window.cut_window.view.last_frame, scan.value4d[2, 2])
 
 
-def test_spectrum_box_integrates_the_map_on_refresh(window):
+def test_spectrum_box_integrates_the_map_from_the_menu(window):
     scan = window.data.scan
     overview = np.array(window._spatial_map)
-    bar = window.cut_window.selection_bar
-    bar.set_corners(-0.4, -0.4, 0.4, -0.2, apply=False)
+    box = window.cut_window.selection_box
+    box.set_corners(-0.4, -0.4, 0.4, -0.2, apply=False)
     np.testing.assert_allclose(window._spatial_map, overview)
-    bar.refresh()
+    box.action_apply.trigger()
     ik = np.nonzero((scan.k >= -0.4) & (scan.k <= 0.4))[0]
     ie = np.nonzero((scan.z >= -0.4) & (scan.z <= -0.2))[0]
     expected = scan.value4d[:, :, ik][:, :, :, ie].sum(axis=(2, 3))
     np.testing.assert_allclose(window._spatial_map, expected)
-    # unticking keeps the integrated map; Reset gives the full one back
-    bar.checkbox.setChecked(False)
+    # the box is gone, the integrated map stays; "Full map again" leaves it
+    assert window.cut_window.view.selection_roi is None
     np.testing.assert_allclose(window._spatial_map, expected)
-    bar.reset_button.click()
+    # a box drawn and removed unused changes nothing
+    box.set_corners(-0.4, -0.4, 0.4, -0.2, apply=False)
+    box.action_remove.trigger()
+    assert window.cut_window.view.selection_roi is None
+    np.testing.assert_allclose(window._spatial_map, expected)
+    box.action_reset.trigger()
     np.testing.assert_allclose(window._spatial_map, overview)
+
+
+def _drag(app, view, start, end, modifiers=None, button=None):
+    """A left-button drag on the picture, in widget pixels."""
+    from PyQt5.QtCore import QEvent, QPointF, Qt
+    from PyQt5.QtGui import QMouseEvent
+    modifiers = Qt.NoModifier if modifiers is None else modifiers
+    button = Qt.LeftButton if button is None else button
+    viewport = view.ui.graphicsView.viewport()
+    # not a double click with the drag before
+    import time
+    time.sleep(QApplication.doubleClickInterval() / 1000 + 0.1)
+
+    def send(kind, point, buttons):
+        event = QMouseEvent(kind, QPointF(point), button, buttons, modifiers)
+        QApplication.sendEvent(viewport, event)
+        app.processEvents()
+
+    send(QEvent.MouseButtonPress, start, button)
+    for step in range(1, 6):
+        send(QEvent.MouseMove, start + (end - start) * step / 5, button)
+    send(QEvent.MouseButtonRelease, end, Qt.NoButton)
+
+
+def _pixel(view, x, y):
+    from PyQt5.QtCore import QPointF
+    scene = view.view_box.mapViewToScene(QPointF(x, y))
+    return view.ui.graphicsView.mapFromScene(scene)
+
+
+@pytest.mark.parametrize("which", ["map", "spectrum"])
+def test_dragging_draws_the_box(app, window, which):
+    from PyQt5.QtCore import Qt
+    """A plain left drag on the picture draws the box, from where the
+    button went down to where it was released -- as on a desktop."""
+    target = window if which == "map" else window.cut_window
+    view = window.spatial_view if which == "map" else window.cut_window.view
+    box = window.selection_box if which == "map" else window.cut_window.selection_box
+    target.resize(700, 700)
+    target.show()
+    try:
+        for _ in range(10):
+            app.processEvents()
+        x, y = view._xarray, view._yarray
+        if which == "map":
+            # away from the readout cursor in the middle
+            corners = (float(x[0]) + 0.2, float(y[0]) + 0.2,
+                       float(x[2]) - 0.2, float(y[1]) + 0.2)
+        else:
+            corners = (-0.8, -0.45, -0.3, -0.3)
+        drawn = []
+        box.drawn.connect(lambda: drawn.append(True))
+        before = view.readout_position()
+        _drag(app, view, _pixel(view, corners[0], corners[3]),
+              _pixel(view, corners[2], corners[1]))
+        assert drawn == [True]
+        np.testing.assert_allclose(box.corners(), corners, atol=0.05)
+        # the readout cursor stayed where it was
+        if before is not None:
+            np.testing.assert_allclose(view.readout_position(), before)
+        # a desktop-style box: dashed, no grips, not draggable
+        roi = view.selection_roi
+        assert roi.getHandles() == [] and not roi.translatable
+        assert roi.acceptedMouseButtons() == Qt.NoButton
+        # a new drag, away from the cursor, replaces the box
+        other = ((4.5, 13.5), (3.8, 13.0)) if which == "map" else ((0.8, 0.05), (0.5, -0.05))
+        _drag(app, view, _pixel(view, *other[0]), _pixel(view, *other[1]))
+        (xa, ya), (xb, yb) = other
+        np.testing.assert_allclose(box.corners(), (xb, yb, xa, ya), atol=0.05)
+        corners = box.corners()
+        # a drag starting on the box draws a new one too
+        xa, ya, xb, yb = corners
+        mid = ((xa + xb) / 2, (ya + yb) / 2)
+        _drag(app, view, _pixel(view, *mid), _pixel(view, xb + 0.05, yb + 0.05))
+        np.testing.assert_allclose(box.corners(), (mid[0], mid[1], xb + 0.05, yb + 0.05),
+                                   atol=0.05)
+        corners = box.corners()
+        # no drag moves the data: right-drag (stretch) and middle-drag
+        # (pan) leave the view where it was
+        range_before = view.view_box.viewRange()
+        for button in (Qt.RightButton, Qt.MiddleButton):
+            _drag(app, view, _pixel(view, 4.0 if which == "map" else 0.6, 13.8 if which == "map" else 0.0),
+                  _pixel(view, 1.0 if which == "map" else -0.6, 10.5 if which == "map" else -0.4),
+                  button=button)
+            assert view.view_box.viewRange() == range_before
+            assert box.corners() == pytest.approx(corners)
+    finally:
+        target.hide()
 
 
 @pytest.mark.parametrize("mode", ["E", "k"])
@@ -211,9 +324,9 @@ def test_closing_one_closes_both_and_lets_go(app, close_first):
 def test_a_line_scan_has_no_boxes(app):
     window = W.SpatialScanWindow(_spem("spem_1d"), "line", "gray", False)
     try:
-        assert window.selection_bar is None
+        assert window.selection_box is None
         assert window.profile_boxes == {}
-        assert window.cut_window.selection_bar is None
+        assert window.cut_window.selection_box is None
         window._on_cursor_moved(0, 2)
         np.testing.assert_allclose(window.cut_window.view.last_frame,
                                    window.data.scan.value[2])
@@ -249,37 +362,20 @@ def test_the_readout_cursor_picks_the_pixel(window):
     np.testing.assert_allclose(view.readout_position(), (scan.x[4], scan.y[1]))
 
 
-def test_unticking_keeps_the_box(window):
-    for bar in (window.selection_bar, window.cut_window.selection_bar):
-        x = bar.view._xarray
-        y = bar.view._yarray
-        corners = (float(x[1]), float(y[1]), float(x[3]), float(y[3]))
-        bar.set_corners(*corners, apply=False)
-        bar.checkbox.setChecked(False)
-        assert bar.view.selection_roi is None
-        np.testing.assert_allclose([s.value() for s in bar.corner_spins], corners, atol=1e-3)
-        bar.checkbox.setChecked(True)
-        np.testing.assert_allclose(bar.corners(), corners, atol=1e-3)
-
-
 def test_swapping_carries_the_box(window):
-    bar = window.selection_bar
-    bar.set_corners(1, 11, 3, 12, apply=False)
+    box = window.selection_box
+    box.set_corners(1, 11, 3, 12, apply=False)
     window.set_swap_xy(True)
-    np.testing.assert_allclose(bar.corners(), (11, 1, 12, 3))
+    np.testing.assert_allclose(box.corners(), (11, 1, 12, 3))
 
 
-def test_profile_boxes_on_a_row_under_the_selection_box(window):
-    window.show()
-    QApplication.processEvents()
-    try:
-        bar = window.selection_bar
-        box = window.profile_boxes["E"]
-        bar_y = bar.mapTo(window, bar.rect().bottomLeft()).y()
-        box_y = box.mapTo(window, box.rect().topLeft()).y()
-        assert box_y >= bar_y
-    finally:
-        window.hide()
+def test_the_band_row_shows_only_with_a_band(window):
+    cut = window.cut_window
+    assert not cut.range_strip.isVisibleTo(cut)
+    window.set_profile_mode("E")
+    assert cut.range_strip.isVisibleTo(cut)
+    window.set_profile_mode(None)
+    assert not cut.range_strip.isVisibleTo(cut)
 
 
 @pytest.mark.parametrize("mode", ["E", "k"])
@@ -326,12 +422,9 @@ def test_line_cursors_on_the_side_pictures(window, mode):
     assert not window.far_bottom_curve.isVisibleTo(window)
 
 
-def test_the_band_lets_the_box_be_dragged(app, window):
-    """A box corner inside the E-vs-position band can still be dragged: only
-    the band's two lines take the mouse, not the shaded area between."""
-    from PyQt5.QtCore import QEvent, QPoint, QPointF
-    from PyQt5.QtGui import QMouseEvent
-    from PyQt5.QtCore import Qt
+def test_a_box_can_be_drawn_inside_the_band(app, window):
+    """A drag inside the E-vs-position band draws the box: only the band's
+    two lines take the mouse, not the shaded area between."""
     cut = window.cut_window
     cut.resize(700, 700)
     cut.show()
@@ -341,34 +434,13 @@ def test_the_band_lets_the_box_be_dragged(app, window):
         region = cut.range_region
         assert not region.movable
         assert all(line.movable for line in region.lines)
-        bar = cut.selection_bar
-        # the box's lower-left corner inside the band, between the lines
-        bar.set_corners(-0.2, -0.4, 0.8, -0.1, apply=False)
         for _ in range(10):
             app.processEvents()
         view = cut.view
-        roi = view.selection_roi
-        # the handle at the box's lower-left corner
-        handle = min(roi.getHandles(), key=lambda h: h.pos().x() + h.pos().y())
-        scene_point = handle.mapToScene(QPointF(0, 0))
-        widget = view.ui.graphicsView
-        start = widget.mapFromScene(scene_point)
-        end = start + QPoint(-40, 30)
-        viewport = widget.viewport()
-
-        def send(kind, point, buttons):
-            event = QMouseEvent(kind, QPointF(point), Qt.LeftButton, buttons, Qt.NoModifier)
-            QApplication.sendEvent(viewport, event)
-            app.processEvents()
-
-        before = view.selection_corners()
-        send(QEvent.MouseButtonPress, start, Qt.LeftButton)
-        for step in range(1, 6):
-            send(QEvent.MouseMove, start + (end - start) * step / 5, Qt.LeftButton)
-        send(QEvent.MouseButtonRelease, end, Qt.NoButton)
-        after = view.selection_corners()
-        assert after[0] < before[0] - 1e-3          # the corner moved left
-        # the band did not move with it
+        _drag(app, view, _pixel(view, -0.2, -0.1), _pixel(view, 0.3, -0.4))
+        np.testing.assert_allclose(cut.selection_box.corners(),
+                                   (-0.2, -0.4, 0.3, -0.1), atol=0.05)
+        # the band did not move
         assert cut.range_values() == pytest.approx((-0.6, 0.6))
     finally:
         cut.hide()

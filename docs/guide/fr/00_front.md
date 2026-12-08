@@ -2,7 +2,7 @@
 
 *[English version](../../USER_GUIDE_en.md) · [中文版](../../USER_GUIDE_zh.md)*
 
-*Dernière mise à jour : 2 décembre 2026 — pour ARPES viewer v1.4.0*
+*Dernière mise à jour : 8 décembre 2026 — pour ARPES viewer v1.4.1*
 
 La version et sa date figurent dans la barre de titre de la fenêtre principale
 et sur sa dernière ligne. Rapports de bogues, questions et dernière version :

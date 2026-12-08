@@ -12,6 +12,26 @@ file is the record of how it got that way.
 
 ---
 
+## 1.4.1 — 2026-12-08
+
+The integration box of a spatial scan is drawn with the mouse and applied
+from the right-click menu, and the mouse no longer drags the data.
+
+- **SPEM: the box is drawn by dragging** (owner's request). On the spatial map and on its spectrum a
+  left drag draws the integration box as a desktop selection does (a dashed,
+  see-through rectangle with no grips; a new drag replaces it), the
+  picture's right-click menu applies it, and once used it disappears: *Update the spectrum with this box* /
+  *Update the map with this box*, *Spectrum at the cursor again* / *Full map
+  again*, *Remove the box*. The old row above each picture (the *Selection
+  box* checkbox, the typed corners, Refresh and Reset) is gone, and so is
+  its class (`SelectionBar`, replaced by `DragBox`).
+- **No drag moves the data** (owner's request). Everywhere in the
+  viewers a drag -- left (pan), right (stretch), middle, or on an axis --
+  no longer moves the data, which used to slide the picture to odd axis
+  ranges that only *View all* brought back; the wheel is the one way to
+  zoom. Cursors and lines on a picture are dragged as before.
+- The user guides (§3.1, §3.7, §5) say so.
+
 ## 1.4.0 — 2026-12-02
 
 Data that is not an angle-resolved cut or map is now recognised as such,

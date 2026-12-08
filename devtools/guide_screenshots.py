@@ -772,6 +772,12 @@ class Shots:
         window.refresh_profiles()
         window.set_line_cursor("right", True, value=-0.3)
         window.set_line_cursor("bottom", True, value=-0.3)
+        # a box drawn on the map, as a drag leaves it
+        view = window.spatial_view
+        x, y = view._xarray, view._yarray
+        window.selection_box.set_corners(
+            x[0] + 0.15 * (x[-1] - x[0]), y[0] + 0.15 * (y[-1] - y[0]),
+            x[0] + 0.4 * (x[-1] - x[0]), y[0] + 0.35 * (y[-1] - y[0]), apply=False)
         shot(window, "spatial_scan", (1000, 960))
         shot(window.cut_window, "spatial_scan_spectrum", (760, 760))
 
