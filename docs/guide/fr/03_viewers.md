@@ -31,16 +31,17 @@ côte une carte, ses coupes et un autre fichier.
   Entrée pour l'y placer exactement.
 - **La souris ne fait jamais glisser les données.** Zoomez avec la
   **molette** (sur un axe : cet axe seul) ; **Reset** dans la ligne du haut
-  (ou *View all*) montre de nouveau tout. Un glissé déplace ce qui est
+  montre de nouveau tout. Un glissé déplace ce qui est
   dessiné sur l'image — le curseur, une ligne de repère ou de bande — et, sur un
   balayage spatial, trace le cadre d'intégration ([§3.7](#37-balayages-résolus-spatialement-nano-arpes)) ; ailleurs, il
   ne fait rien.
 - **EDC → list** / **MDC → list** ajoutent la courbe affichée à la liste
   principale comme jeu de données à part entière (voir
   [§3.5](#35-courbes--edc-mdc-et-ajustement-de-courbes)).
-- **Clic droit sur l'image → Export** enregistre ce que montre le panneau —
-  données (`.nxs`), image, ou axes vectoriels (`.eps`) ; voir
-  [§6.1](#61-le-composeur-de-figures).
+- **Functions → Export** enregistre ce que montre un panneau — données
+  (`.nxs`, Igor), image, ou axes vectoriels (`.eps`) ; voir
+  [§3.8](#38-exporter-un-panneau-et-enregistrer-des-données). Le menu du
+  clic droit ne garde que le curseur de lecture et le détachement du panneau.
 - **Functions → Slice → Save slice to the main list / Freeze slice in a new
   window** conserve une copie de la tranche affichée. La fenêtre figée (et
   *Open this position in a new window* sur une carte spatiale) s'ouvre avec le
@@ -94,7 +95,7 @@ petite fenêtre qui dessine **sur le graphique que vous avez sous les yeux** :
 - Dans une fenêtre à plusieurs panneaux, **Draw on** choisit lequel.
 - Les repères restent quand la tranche se déplace (une ligne E_F reste à E_F
   quand on parcourt une carte) et quand la fenêtre Plot tools est fermée.
-  **Export → Image** du panneau les dessine aussi (*Include the Plot tools
+  **Functions → Export → Image** les dessine aussi (*Include the Plot tools
   guides*).
 
 Les *Plot tools* servent à regarder les données. Pour faire une figure
@@ -228,7 +229,7 @@ Une EDC de spin s'ouvre avec une courbe par canal de spin :
 Un balayage en espace réel s'ouvre dans **deux fenêtres** : la **carte
 spatiale** (l'intensité totale en chaque position) et, à côté, le **spectre
 E-k au curseur** dans la visionneuse de coupe — avec ses propres outils
-(Functions, curseur de lecture avec EDC/MDC, Export). Sur la carte, le
+(Functions, curseur de lecture avec EDC/MDC, Functions → Export). Sur la carte, le
 **curseur de lecture** (actif dès l'ouverture) choisit le point : faites-le
 glisser, ou tapez une position dans la ligne **Cursor** sous la carte. Fermer
 l'une des fenêtres ferme les deux.
@@ -252,8 +253,8 @@ puis
   redonne la carte complète.
 
 Une fois l'intégration faite, le cadre disparaît, comme une sélection sur
-le bureau ; faites glisser de nouveau pour un autre. **Remove the box**
-(même menu) retire un cadre dont vous ne voulez pas.
+le bureau ; faites glisser de nouveau pour un autre. Un cadre dont vous ne voulez pas
+disparaît d'un **simple clic** n'importe où sur l'image, comme sur le bureau.
 Sur la carte, faites glisser le curseur de lecture rouge lui-même pour le
 déplacer ; un glissé ailleurs trace un cadre.
 
@@ -282,8 +283,10 @@ l'entrée pour la retirer.
 
 ## 3.8 Exporter un panneau et enregistrer des données
 
-Clic droit sur n'importe quelle image → **Export** → **Data (.nxs, Igor)...**,
-**Image...** ou **Axes only (.eps)...**. L'exportation reprend toujours
+Dans le menu **Functions** d'une visionneuse, **Export** → **Data (.nxs,
+Igor)...**, **Image...** ou **Axes only (.eps)...** (dans une fenêtre à
+plusieurs panneaux, il demande lequel ; un panneau détaché a un bouton
+**Export**). L'exportation reprend toujours
 exactement ce que montre le panneau (étendue comprise) : les données, comme
 un jeu de données que ce programme sait relire, ou pour Igor Pro (`.itx`
 texte ou onde binaire `.ibw`, axes étalonnés, unités et métadonnées dans la

@@ -133,6 +133,31 @@ def test_the_operations_work_on_named_rows(program, tmp_path):
     assert L.remove("mine") == ["mine"]
 
 
+def test_swap_axes_as_an_operation_and_from_the_datasets_box(program):
+    from arpes_viewer.ui.common.live import Live
+    L = Live(program)
+    swapped = L.swap_axes("cut1", 0, 1)
+    described = L.describe(swapped)["axes"]
+    assert "Kinetic energy" in described[0]["label"]
+    assert "slit" in described[1]["label"]
+    np.testing.assert_allclose(L.data(swapped).values, L.data("cut1").values.T)
+    # a map: the deflector and the energy exchanged
+    of_map = L.swap_axes("map1", 0, 2)
+    assert L.data(of_map).values.shape == (EKIN.size, SLIT.size, DEFL.size)
+    assert "Kinetic energy" in L.describe(of_map)["axes"][0]["label"]
+    with pytest.raises(ValueError):
+        L.swap_axes("cut1", 1, 1)
+    # the Datasets box's button, on one selected cut
+    L.select("cut1")
+    before = {r["name"] for r in L.rows()}
+    dialog = program.run_list_action("swapaxes")
+    result = dialog.apply(0, 1)
+    added = {r["name"] for r in L.rows()} - before
+    assert len(added) == 1 and "swap" in next(iter(added))
+    np.testing.assert_allclose(np.asarray(result.scan.value),
+                               L.data("cut1").values.T)
+
+
 def test_the_crystal_and_figure_operations(program, tmp_path):
     from arpes_viewer.ui.common.live import Live
     L = Live(program)
@@ -382,6 +407,19 @@ def test_the_remaining_tools_are_operations(program, tmp_path):
     bindings = sorted(round(p["binding_eV"], 1) for p in levels["peaks"])
     assert bindings[:2] == pytest.approx([84.0, 87.7], abs=0.15)
     assert "Au" in levels["report"]
+    # by hand: the two peaks guessed as the Au 4f doublet, then fitted together
+    guess = L.guess_elements([84.0, 87.7], sample="Au")
+    assert [p["level"] for p in guess["peaks"]] == ["Au 4f7/2", "Au 4f5/2"]
+    assert guess["peaks"][0]["doublet_with"] == 1
+    assert guess["elements"][0]["element"] == "Au"
+    assert guess["elements"][0]["role"] == "sample"
+    fitted = L.fit_core_levels("au", [83.8, 87.9], window=(81, 91),
+                               fermi_level=145.5, photon_energy=150.0,
+                               work_function=4.5)
+    assert [p["binding_eV"] for p in fitted["peaks"]] == pytest.approx(
+        [84.0, 87.7], abs=0.05)
+    assert L.data(fitted["row"]).values.shape[1] == 5     # data, fit, bg, 2
+    assert "Binding" in L.describe(fitted["row"])["axes"][0]["label"]
 
     # stack plot: twelve EDCs as one curve row
     stack = L.stack_curves("au", direction="edc", count=4)

@@ -264,57 +264,65 @@ coupe a été mesurée.
 
 Un balayage large des niveaux de cœur est lui aussi listé comme une coupe.
 Sélectionnez-le et appuyez sur panneau → Basic → **Core-level check...** pour
-savoir d'où viennent ses pics.
+savoir d'où viennent ses pics. Rien n'est demandé : E_F est ajusté sur le
+bord de Fermi (hν − W si la fenêtre ne le contient pas ; la ligne au-dessus
+du graphe dit lequel), et la fenêtre montre l'**EDC brute intégrée en
+angle** sur un axe d'énergie de liaison. Aucun pic n'est cherché ni nommé
+automatiquement : vous les marquez, et une seconde fenêtre à côté devine ce
+qu'ils sont.
 
-1. Saisir les éléments de l'échantillon — `NbSCl` ou `Nb, S, Cl` — puis
-   **Next**. *Match within* (0,5 eV) est l'écart maximal entre un pic et
-   l'énergie de liaison tabulée pour l'attribuer à l'échantillon.
+![Vérification des niveaux de cœur](../../images/core_level_check.png)
 
-   ![Éléments](../../images/core_level_elements.png)
+**Marquer les pics.** Avec **Click to add peak** actif (c'est le cas à
+l'ouverture), un clic sur le graphe marque un pic ; sa position est affinée
+par un ajustement local. Chaque pic est une ligne verticale avec son numéro
+et sa supposition : **faites-la glisser** pour déplacer le pic (il reste là
+où vous le lâchez). **Remove selected** retire les pics sélectionnés dans le
+tableau sous le graphe, **Clear** les retire tous. **Log counts** montre les
+raies faibles à côté d'une forte. **Energy reference...** vérifie ou change
+l'énergie de photon, le travail de sortie et E_F (un hν − E_F loin de
+4–5 eV signale une énergie de photon fausse) ; les pics marqués gardent leur
+place sur les données.
 
-2. Vérifier la référence en énergie. E_F est ajusté si la fenêtre contient
-   le front de Fermi, sinon placé à hν − W. Corriger l'énergie de photon,
-   le travail de sortie ou E_F s'ils sont faux (la ligne verte se déplace à
-   la souris) ; un hν − E_F loin de 4–5 eV signale une énergie de photon
-   erronée. **Analyse**.
+**La fenêtre Elements** s'ouvre à côté. Saisissez-y les **éléments de
+l'échantillon** — `NbSCl` ou `Nb, S, Cl`. Tous les éléments (hors
+radioactifs et très toxiques) sont comparés aux pics marqués, à *Match
+within* près (1 eV) : le tableau des éléments liste ceux qui expliquent un
+pic, avec leurs indices, comme **sample** (vert) ou, pour les autres,
+**contamination?** (orange ; *candidate* tant qu'aucun échantillon n'est
+saisi) ; le tableau des pics donne à chacun son niveau le plus probable et
+les autres possibilités. Les **doublets spin-orbite** comptent : un niveau
+p, d ou f fait deux pics à un écart tabulé (Cu 3p3/2 et 3p1/2, à 2,2 eV ;
+Nb 3d5/2 et 3d3/2, à 2,7 eV) — les deux marqués comptent pour l'élément, un
+seul marqué alors que l'autre devrait être dans la fenêtre compte contre
+lui, et les notes disent lequel manque. **Sample's levels on the plot**
+trace les niveaux tabulés de l'échantillon en tirets gris ; **Chemical
+states** ajoute des valeurs typiques (oxydes, chlorures, carbones...) ;
+**Peak table...** liste tous les niveaux tabulés, filtrés par élément et
+domaine : chercher un pic, montrer un niveau sur le graphe ou l'ajouter
+comme pic.
 
-   ![Référence en énergie](../../images/core_level_reference.png)
+![Éléments](../../images/core_level_elements.png)
 
-3. Les résultats : l'EDC en énergie de liaison, chaque pic marqué — vert
-   *sample* (orbitale nommée), orange *uncertain* (un niveau de
-   l'échantillon à moins de 2 eV : déplacement chimique ou charge — à vous
-   de juger), rouge *not the sample* (éléments courants qui pourraient
-   l'expliquer : contamination, lumière d'ordre supérieur, raies Auger).
-   Cliquer une ligne affiche tous les candidats ; la colonne *Assignment*
-   accepte votre propre attribution.
+**Pics qui se recouvrent : la fenêtre de zoom.** **Select range** montre une
+bande à placer sur une région ; **Zoom window...** l'ouvre (ou la vue
+actuelle) dans une fenêtre à part, avec un curseur et la dérivée seconde
+négative (éventuellement divisée par l'intensité, qui montre un épaulement
+près d'une raie forte aussi nettement que la raie). **Fit peaks** ajuste
+**ensemble tous les pics marqués dans le domaine** — une gaussienne chacun
+sur un fond en pente ; sans pic marqué, les maxima nets de la dérivée
+seconde servent de départ — et donne pour chacun centre, largeur et aire ;
+les composantes sont tracées en tirets. **Use fitted positions** déplace
+les pics marqués vers les centres ajustés (ou les marque). **Add to list**
+met le domaine dans la liste principale comme EDC, avec les données,
+l'ajustement, le fond et un canal par pic ; **To figure composer...** le
+place, tel qu'il est tracé, dans un compositeur de figures.
 
-   ![Vérification des niveaux de cœur](../../images/core_level_check.png)
+![Fenêtre de zoom : quatre pics ajustés ensemble](../../images/core_level_zoom.png)
 
-**Raies faibles et pics à la main.** Cochez **Log counts** pour voir les raies
-faibles à côté d'une raie forte ; **Min height** (0,2 % de la plus forte par
-défaut) fixe la hauteur minimale d'un pic trouvé. Pour ajouter un pic que la
-recherche a manqué, appuyez sur **Click to add peak** puis cliquez sur le
-graphe (un double-clic fonctionne toujours), ou saisissez son énergie de
-liaison après *or at* et cliquez sur **Add** : sa position est affinée par un
-ajustement local, il est marqué ◆ et nommé avec tous les niveaux tabulés à
-±2 eV. **Remove selected** retire des pics ; **Reset peaks** rétablit les pics
-trouvés et oublie ceux ajoutés à la main. Les attributions saisies survivent
-à **Re-analyse**.
-
-**Peak table...** liste tous les niveaux tabulés, filtrés par élément et par
-plage d'énergie de liaison : chercher un pic, afficher un niveau sur le
-graphe, ou l'ajouter comme pic avec ce niveau pour attribution. **Select
-range** affiche une bande à faire glisser sur une région ; **Zoom window...**
-l'ouvre (ou la vue courante) dans une fenêtre à part, avec un curseur, un
-ajustement gaussien au curseur et la dérivée seconde négative divisée par
-l'intensité — un épaulement ou une raie faible à côté d'une raie forte y est
-aussi visible que la raie forte.
-
-Si tous les pics sont décalés de la même quantité, les notes le disent et
-**Apply suggested shift** corrige (échantillon chargé, ou E_F faux).
-**Add EDC to list** ajoute l'EDC en énergie de liaison à la liste ;
-**Copy report** copie le résultat en texte. Une mesure à une seconde
-énergie de photon tranche ce qui reste douteux : les niveaux de cœur
+**Add EDC to list** liste l'EDC entière en énergie de liaison ; **Copy
+report** copie les pics et la supposition en texte. Une mesure à une
+seconde énergie de photon tranche ce qui reste douteux : les niveaux de cœur
 restent fixes en énergie de liaison, les raies Auger et la lumière d'ordre
 supérieur se déplacent.
 
@@ -482,7 +490,7 @@ du haut. **Clear overlay** la retire.
 
 ![Carte k avec la zone affichée par sa case](../../images/k_map_with_bz.png)
 
-Les exportations peuvent aussi la tracer : **Export → Image...** propose
+Les exportations (**Functions → Export**) peuvent aussi la tracer : **Image...** propose
 **Include the Brillouin zone**, et **Axes only (.eps)...** propose **Draw the
 Brillouin zone in the box**, pour obtenir la zone en traits vectoriels sur
 l'image dans Illustrator.

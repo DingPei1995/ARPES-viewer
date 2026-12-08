@@ -288,6 +288,64 @@ def test_the_reference_maps_binding_back_to_the_axis():
         assert np.allclose(reference.axis(reference.binding(axis)), axis)
 
 
+# -- guessing elements and the multi-peak fit -----------------------------------
+def _labels(report):
+    return [p.label for p in report.peaks]
+
+
+def test_marked_peaks_are_guessed_with_their_doublets():
+    report = CL.guess_elements([162.5, 163.7, 202.3, 205.0, 284.8])
+    assert _labels(report)[:4] == ["S 2p3/2", "S 2p1/2", "Nb 3d5/2", "Nb 3d3/2"]
+    assert report.peaks[0].partner == 1 and report.peaks[2].partner == 3
+    assert all(p.role == "candidate" for p in report.peaks)
+    nb = next(g for g in report.elements if g.element == "Nb")
+    assert nb.doublets == [(2, 3, nb.doublets[0][2])]
+    assert "doublet" in report.text()
+
+
+def test_the_sample_is_told_from_contamination():
+    report = CL.guess_elements([162.5, 163.7, 202.3, 205.0, 284.8],
+                               sample="NbS")
+    roles = {g.element: g.role for g in report.elements}
+    assert roles["Nb"] == roles["S"] == "sample"
+    assert roles.get("C") == "contamination"
+    assert report.peaks[-1].role == "contamination"
+    assert report.elements[0].role == "sample"
+
+
+def test_a_lone_doublet_component_counts_against_its_element():
+    # Cu 3p: 3p3/2 at 75.1 eV, 3p1/2 at 77.3 eV
+    alone = CL.guess_elements([75.1], window=(60.0, 90.0))
+    whole = CL.guess_elements([75.1, 77.3], window=(60.0, 90.0))
+    cu_alone = next(g for g in alone.elements if g.element == "Cu")
+    cu_whole = next(g for g in whole.elements if g.element == "Cu")
+    assert cu_alone.missing and "77.3 eV, not marked" in cu_alone.summary()
+    assert cu_whole.doublets and not cu_whole.missing
+    assert cu_whole.score > cu_alone.score + 2
+    assert whole.peaks[0].partner == 1
+    # outside the window, a missing partner is not held against it
+    edge = CL.guess_elements([75.1], window=(70.0, 76.0))
+    assert not next(g for g in edge.elements if g.element == "Cu").missing
+
+
+def test_a_peak_no_level_explains_is_called_so():
+    report = CL.guess_elements([3000.0], tolerance=0.2)
+    assert report.peaks[0].role == "unexplained" and report.peaks[0].best is None
+
+
+def test_overlapping_peaks_are_fitted_together():
+    be, counts = _strong_and_weak()
+    fit = CL.fit_multiplet(be, counts, [202.0, 205.3, 207.0], window=(199, 211))
+    assert np.allclose([p.binding for p in fit.peaks], [202.3, 205.0, 207.6],
+                       atol=0.05)
+    assert all(abs(p.fwhm - f) < 0.1 for p, f in zip(fit.peaks, (0.8, 0.8, 1.0)))
+    assert fit.areas[0] > fit.areas[1] > fit.areas[2] > 0
+    x = np.linspace(199, 211, 50)
+    assert np.allclose(fit.model(x), fit.background(x) + sum(fit.components(x)))
+    with pytest.raises(ValueError):
+        CL.fit_multiplet(be, counts, [])
+
+
 # -- the window ---------------------------------------------------------------
 @pytest.fixture(scope="module")
 def app():
@@ -295,6 +353,15 @@ def app():
     pytest.importorskip("PyQt5")
     from PyQt5.QtWidgets import QApplication
     return QApplication.instance() or QApplication([])
+
+
+def _strong_and_weak_window():
+    from arpes_viewer.ui.panels import corelevel as UC
+
+    be, counts = _strong_and_weak()
+    return UC.CoreLevelWindow(
+        be, counts, "Binding energy (eV)",
+        UC.CL.EnergyReference("binding", 0.0, HV, W), "strong and weak")
 
 
 def _cut_data():
@@ -307,186 +374,161 @@ def _cut_data():
                                    "work_function_eV": W})
 
 
-def test_the_dialogs_and_window_run_end_to_end(app):
+def test_the_window_opens_without_asking_and_shows_the_raw_edc(app):
     from arpes_viewer.ui.panels import corelevel as UC
 
     data = _cut_data()
-    energy, intensity, label = UC.cut_edc(data)
-    elements = UC.ElementsDialog(elements="NbSCl", settings={})
-    assert elements.buttons.button(elements.buttons.Ok).isEnabled()
-    reference = UC.EnergyReferenceDialog(energy, intensity, label,
-                                         data.scan.info)
-    assert reference.scale() == "kinetic"
-    assert abs(reference.ef_box.value() - (HV - W)) < 0.02
-    assert reference.estimate.found
+    window = UC.start(data, "NbSCl")            # no dialog on the way
+    assert abs(window.reference.fermi_level - (HV - W)) < 0.02
+    assert "Fermi edge fitted" in window.hint.text()
+    energy, intensity, _ = UC.cut_edc(data)
+    x, y = window.curve.getData()
+    assert np.allclose(np.sort(y), np.sort(intensity))  # raw counts, no fit
+    assert window.table.rowCount() == 0 and window.peak_energies() == []
+    assert window.click_add.isChecked()
+    window.show()
+    assert window.elements.isVisible()          # the element window beside
+    assert window.elements.x() > window.x()
+    window.close()
+    assert not window.elements.isVisible()
 
-    window = UC.start(data, "NbSCl", elements_dialog=elements,
-                      reference_dialog=reference)
-    report = window.report
-    assert window.table.rowCount() == len(report.assignments) == len(LINES)
-    assert "Nb 3d5/2" in window.table.item(
-        report.assignments.index(_at(report, 202.3)), 5).text()
+
+def test_the_window_narrows(app):
+    window = _strong_and_weak_window()
+    window.show()
+    window.resize(380, 700)
+    app.processEvents()
+    assert window.width() <= 560
+    assert window.elements.minimumSizeHint().width() <= 420
+    window.close()
+
+
+def test_peaks_are_clicked_in_dragged_and_removed(app):
+    window = _strong_and_weak_window()
+    assert window.add_peak(202.0) == 0          # refined onto the maximum
+    assert abs(window.peak_energies()[0] - 202.3) < 0.1
+    assert window.add_peak(202.3) is None       # the second click of two
+    assert window.add_peak(999.0) is None       # outside the window
+    window.add_peak(205.0)
+    assert window.table.rowCount() == 2
+    assert "Nb 3d5/2" in window.table.item(0, 3).text()
+
+    # dragging a line moves the peak (no refinement: it goes where put)
+    line = window._lines[1]
+    line.setValue(207.6)
+    line.sigPositionChangeFinished.emit(line)
+    assert abs(window.peak_energies()[1] - 207.6) < 1e-6
+    window.move_peak(1, 205.0)
+    assert window.guess.peaks[1].partner == 0   # the 3d doublet whole
+
+    window.log_scale.setChecked(True)
+    assert np.nanmax(window.curve.getData()[1]) < 7
+    window.log_scale.setChecked(False)
+
+    window.table.selectRow(1)
+    window.remove_selected()
+    assert len(window.peak_energies()) == 1
+    window.reset_peaks()
+    assert window.peak_energies() == []
+    window.close()
+
+
+def test_the_element_window_tells_sample_from_contamination(app):
+    from arpes_viewer.ui.panels import corelevel as UC
+
+    window = UC.start(_cut_data(), "NbSCl")
+    for energy in (202.3, 205.0, 162.5, 163.6, 284.8):
+        window.add_peak(energy)
+    elements = window.elements
+    roles = {elements.element_table.item(r, 0).text():
+             elements.element_table.item(r, 1).text()
+             for r in range(elements.element_table.rowCount())}
+    assert roles["Nb"] == roles["S"] == "candidate"
+    elements.set_sample("NbSCl")
+    roles = {elements.element_table.item(r, 0).text():
+             elements.element_table.item(r, 1).text()
+             for r in range(elements.element_table.rowCount())}
+    assert roles["Nb"] == roles["S"] == roles["Cl"] == "sample"
+    assert roles["C"].startswith("contamination")
+    row = [p.binding for p in window.guess.peaks].index(window.peak_energies()[-1])
+    assert "C 1s" in elements.peak_table.item(row, 2).text()
+    assert "Sample: NbSCl" in window.report_text() or "Nb, S, Cl" in window.report_text()
 
     created = []
     window.datasetsCreated.connect(created.extend)
     data_edc = window.edc_to_list()
     assert created == [data_edc] and data_edc.kind == "edc"
     assert data_edc.scan.labels["x"] == "Binding energy (eV)"
-
-    # an assignment typed by hand shows up in the report
-    window.table.item(0, 5).setText("my call")
-    assert "Peak 1: my call" in window.report_text()
     window.close()
 
 
-def test_the_shift_button_moves_the_reference(app):
-    from arpes_viewer.ui.panels import corelevel as UC
-    from arpes_viewer.ui.viewers.widgets import MemoryData
-
-    angles, ekin, frame = _spectrum(shift=1.2)
-    data = MemoryData("cut", (angles, ekin), frame,
-                      {"x": "Angle (deg)", "y": "Kinetic energy (eV)"},
-                      source_label="charged",
-                      source_info={"photon_energy_eV": HV,
-                                   "work_function_eV": W})
-    energy, intensity, label = UC.cut_edc(data)
-    window = UC.CoreLevelWindow(
-        energy, intensity, label, ["Nb", "S", "Cl"],
-        UC.CL.EnergyReference("kinetic", HV - W, HV, W), "charged")
-    assert window.shift_button.isEnabled()
-    report = window.apply_shift()
-    assert _at(report, 202.3).status == "sample"
-    window.close()
-
-
-def test_the_window_draws_log_counts_and_takes_peaks_by_hand(app):
-    from arpes_viewer.ui.panels import corelevel as UC
-
-    be, counts = _strong_and_weak()
-    window = UC.CoreLevelWindow(
-        be, counts, "Binding energy (eV)", ["Nb", "S"],
-        UC.CL.EnergyReference("binding", 0.0, HV, W), "strong and weak",
-        settings={"min_relative": 0.002})
-    n_found = window.table.rowCount()
-
-    window.log_scale.setChecked(True)
-    x, y = window.curve.getData()
-    assert np.nanmax(y) < 7 and np.isfinite(y).all()      # log10 of ~10^6
-    assert window.plot.getAxis("left").logMode
-    window.log_scale.setChecked(False)
-    assert np.nanmax(window.curve.getData()[1]) > 1e5
-
-    # the shoulder at 207.6 eV has no maximum of its own: add it by hand
-    report = window.add_peak(207.4)
-    added = [a for a in report.assignments if a.peak.manual]
-    assert len(added) == 1 and abs(added[0].peak.binding - 207.6) < 0.2
-    row = report.assignments.index(added[0])
-    assert window.table.item(row, 0).text().endswith("◆")
-    assert "within ±2 eV" in window.table.item(row, 6).text()
-    assert "207" in window.hint.text()
-    assert window.add_peak(207.4) is report            # no double click twice
-    assert window.add_peak(999.0) is None              # outside the window
-
-    # a name typed by hand survives a re-analysis
-    window.table.item(row, 5).setText("Nb 3d satellite")
-    window.analyse()
-    row = next(n for n, a in enumerate(window.report.assignments)
-               if a.peak.manual)
-    assert window.table.item(row, 5).text() == "Nb 3d satellite"
-
-    # remove it again, and a found peak too; reset brings the found one back
-    window.table.selectRow(row)
-    window.remove_selected()
-    assert not any(a.peak.manual for a in window.report.assignments)
-    assert window.table.rowCount() == n_found
-    window.table.selectRow(0)
-    window.remove_selected()
-    assert window.table.rowCount() == n_found - 1
-    assert "Removed by hand" in window.report_text()
-    window.reset_peaks()
-    assert window.table.rowCount() == n_found
-    window.close()
-
-
-def _strong_and_weak_window():
-    from arpes_viewer.ui.panels import corelevel as UC
-
-    be, counts = _strong_and_weak()
-    return UC.CoreLevelWindow(
-        be, counts, "Binding energy (eV)", ["Nb", "S"],
-        UC.CL.EnergyReference("binding", 0.0, HV, W), "strong and weak",
-        settings={"min_relative": 0.002})
-
-
-def test_the_peak_table_filters_previews_and_adds(app):
+def test_the_peak_table_previews_and_adds(app):
     window = _strong_and_weak_window()
+    window.elements.set_sample("NbS")
     table = window.open_peak_table()
     assert window.open_peak_table() is table            # one per window
     lo, hi = window.window_range()
     assert all(lo <= line.energy <= hi for line in table.lines)
-    assert table.table.rowCount() == len(table.lines) > 50
-
-    # by element: a formula works, and a non-element is reported
-    table.elements_box.setText("NbS")
-    assert {line.element for line in table.lines} == {"Nb", "S"}
     table.elements_box.setText("Nb Qq")
     assert "not an element" in table.count.text()
-    # by range
     table.elements_box.setText("")
     table.set_range(160, 165)
     assert table.lines and all(160 <= l.energy <= 165 for l in table.lines)
-    energies = [float(table.table.item(r, 2).text())
-                for r in range(table.table.rowCount())]
-    assert energies == sorted(energies)
 
-    # picking a level marks it on the plot; adding it makes a peak there
     s2p = next(l for l in table.lines
                if l.name == "S 2p3/2" and l.source == "table")
     assert table.select_line(s2p)
     assert window.preview.isVisible() and window.preview.value() == s2p.energy
-    removed = window.report.assignments
-    window.table.selectRow(next(n for n, a in enumerate(removed)
-                                if abs(a.peak.binding - 162.5) < 0.2))
-    window.remove_selected()                    # so the table's peak is new
     assert table.add_selected() == s2p
-    added = [a for a in window.report.assignments if a.peak.manual]
-    assert len(added) == 1 and abs(added[0].peak.binding - 162.5) < 0.1
-    row = window.report.assignments.index(added[0])
-    assert window.table.item(row, 5).text() == s2p.label
+    assert window.peak_energies() == [s2p.energy]
     table.close()
     assert not window.preview.isVisible()
     window.close()
 
 
-def test_a_zoom_window_places_a_shoulder(app):
+def test_a_zoom_window_fits_several_peaks_together(app):
     window = _strong_and_weak_window()
     window.range_button.setChecked(True)
-    assert window.region.isVisible()
-    window.region.setRegion((200.0, 211.0))
+    window.region.setRegion((199.0, 211.0))
     zoom = window.open_zoom()
-    assert zoom.range() == (200.0, 211.0) and zoom in window.zooms
-    b, _ = zoom._data()
-    assert b.min() >= 200.0 and b.max() <= 211.0
+    assert zoom.range() == (199.0, 211.0) and zoom in window.zooms
 
-    # the shoulder at 207.6 eV is a maximum of -d2I/dE2 ...
+    # the shoulder at 207.6 eV is a maximum of -d2I/dE2
     grid, smooth, d2 = zoom.smoothed()
     near = (grid > 206.8) & (grid < 208.4)
     assert abs(grid[near][np.argmax(d2[near])] - 207.6) < 0.2
-    # ... and a fit at the cursor finds it and moves the cursor there
-    zoom.cursor.setValue(207.3)
-    peak = zoom.fit_at_cursor()
-    assert abs(peak.binding - 207.6) < 0.1
-    assert abs(zoom.cursor_energy() - peak.binding) < 1e-9
-    assert "FWHM" in zoom.readout.text()
 
-    # adding from the zoom reaches the results window, and the zoom follows
-    window.add_peak(zoom.cursor_energy())
-    assert any(a.peak.manual for a in window.report.assignments)
-    assert len(zoom.markers.data) == 3                  # 3d5/2, 3d3/2, ◆
-    zoom.log_scale.setChecked(True)
-    assert np.nanmax(zoom.raw.getData()[1]) < 7
+    # with nothing marked, the fit starts from the second derivative
+    fit = zoom.fit_peaks()
+    centres = [p.binding for p in fit.peaks]
+    assert len(centres) == 3
+    assert np.allclose(centres, [202.3, 205.0, 207.6], atol=0.1)
+    assert zoom.fit_table.rowCount() == 3
+    assert len(zoom._component_curves) == 3
+    assert zoom.use_fit() == pytest.approx(centres)   # marked from the fit
+    assert len(window.peak_energies()) == 3
+
+    # marked peaks are the starts; a fit moves them
+    window.move_peak(2, 207.2)
+    fit = zoom.fit_peaks()
+    assert abs(fit.peaks[2].binding - 207.6) < 0.1
+    zoom.use_fit()
+    assert abs(window.peak_energies()[2] - 207.6) < 0.1
+
+    # the range and its fit go to the list and the figure composer
+    created = []
+    window.datasetsCreated.connect(created.extend)
+    data = zoom.to_list()
+    assert created == [data] and data.kind == "edc"
+    assert data.scan.value.shape[1] == 3 + 3      # data, fit, bg, 3 peaks
+    assert "207.6" in data.parameters["peaks"]
+    figure = zoom.to_figure(ask=False)
+    panels = figure.figure.panels
+    assert len(panels) == 1 and len(panels[0].overlays) == 6
+    figure.close()
+
     zoom.set_range(150, 170)
-    assert zoom.lo_box.value() == 150 and len(zoom.markers.data) == 1
+    assert zoom.lo_box.value() == 150 and zoom.fit is None
     window.close()
     assert not window.zooms
 

@@ -161,7 +161,7 @@ class Shots:
              "fs_correction", "process", "stack", "volume", "cut_arithmetic",
              "kz_processing", "kz_conversion", "degrid", "curves", "spin",
              "figure", "export", "data_operations", "spatial", "slice_figure",
-             "plot_tools", "combine", "calculation", "assistant"]
+             "plot_tools", "core_level", "combine", "calculation", "assistant"]
 
     def __init__(self, av, app, paths, data_dir):
         self.av, self.app, self.paths, self.data_dir = av, app, paths, data_dir
@@ -780,6 +780,45 @@ class Shots:
             x[0] + 0.4 * (x[-1] - x[0]), y[0] + 0.35 * (y[-1] - y[0]), apply=False)
         shot(window, "spatial_scan", (1000, 960))
         shot(window.cut_window, "spatial_scan_spectrum", (760, 760))
+
+    def core_level(self):
+        """The core-level check of a synthetic NbSCl wide scan: the peaks
+        marked, the element window with the sample typed, and a zoom
+        window fitting the Nb 3d / Cl 2p region."""
+        from arpes_viewer.ui.panels import corelevel as UC
+        from arpes_viewer.ui.viewers.widgets import MemoryData
+
+        hv, w = 600.0, 4.5
+        rng = np.random.default_rng(1)
+        ekin = np.arange(hv - w - 320.0, hv - w + 1.0, 0.05)
+        be = hv - w - ekin
+        counts = 200 + 0.3 * be
+        for centre, height in ((202.3, 4000), (205.0, 2700), (30.8, 600),
+                               (32.6, 300), (56.4, 300), (162.5, 2000),
+                               (163.6, 1000), (198.8, 1500), (200.4, 750),
+                               (284.8, 800)):
+            counts = counts + height * np.exp(-0.5 * ((be - centre) / 0.255) ** 2)
+        counts = counts / (np.exp(-be / 0.003) + 1) + 5
+        frame = rng.poisson(np.tile(counts / 30, (30, 1))).astype(float)
+        data = MemoryData("cut", (np.linspace(-15, 15, 30), ekin), frame,
+                          {"x": "Angle (deg)", "y": "Kinetic energy (eV)"},
+                          source_label="NbSCl_wide",
+                          source_info={"photon_energy_eV": hv,
+                                       "work_function_eV": w})
+        window = UC.start(data, "NbSCl_wide", self.av.win)
+        window.resize(760, 640)
+        window.show()
+        pump()
+        window.elements.set_sample("NbSCl")
+        for energy in (56.4, 162.5, 163.6, 198.8, 200.4, 202.3, 205.0, 284.8):
+            window.add_peak(energy)
+        window.table.selectRow(5)
+        shot(window, "core_level_check", (760, 640))
+        shot(window.elements, "core_level_elements", (560, 640))
+        zoom = window.open_zoom(196.0, 208.0)
+        zoom.fit_peaks()
+        shot(zoom, "core_level_zoom", (700, 720))
+        window.close()
 
     def slice_figure(self):
         self._select("FS_map_hv60")

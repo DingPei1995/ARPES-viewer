@@ -42,8 +42,12 @@
 
 **Datasets 区**（工具面板中，位于工具和 Memory 之间）包含其余对行本身的操作：
 **Experiment info**、并排的 **Log format...** 与 **Auto Exp. log**（见[实验记录](#23-实验记录)）、
-同一行的 **Rename**、**Save**、**Remove**，以及 **Session log...**。不适用于当前选择时，
+同一行的 **Rename**、**Save**、**Remove**，以及 **Swap axes...** 和 **Session log...**。不适用于当前选择时，
 这些按钮会变灰。
+
+**Swap axes...** 交换所选数据集的任意两个坐标轴——数据、坐标值及其标题一起交换——
+结果作为新的一行（名称带 `[swap ...]`）加入列表，原数据不变：例如空间图的 x 与 y、
+cut 的狭缝角与能量、map 的偏转角与能量。
 
 ## 2.2 载入数据
 

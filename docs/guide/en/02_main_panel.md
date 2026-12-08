@@ -42,8 +42,13 @@ not fit the selection is greyed, with the reason in its tooltip.
 **The Datasets box** (tool panel, between the tools and Memory) holds the
 rest of what is done to the rows: **Experiment info**, **Log format...** and
 **Auto Exp. log** side by side (see [the experiment log](#23-the-experiment-log)),
-**Rename**, **Save** and **Remove** on one row, and **Session log...**. Its
-buttons grey out when they do not fit the selection.
+**Rename**, **Save** and **Remove** on one row, then **Swap axes...** and
+**Session log...**. Its buttons grey out when they do not fit the selection.
+
+**Swap axes...** exchanges any two axes of the selected dataset -- the data,
+the axis values and their titles -- into a new row tagged `[swap ...]` (the
+original stays): x and y of a spatial map, the slit and the energy of a
+cut, the deflector and the energy of a map.
 
 **Finding and ordering rows.** The **search box** above the list shows only
 the rows whose name or kind holds every word typed (`map 80K`); clear it to

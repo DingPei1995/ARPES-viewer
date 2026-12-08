@@ -21,12 +21,12 @@
   设置积分窗口，并在图上以半透明带显示。在 **Cursor** 行输入坐标并回车，可把
   光标精确放到该位置。
 - **鼠标不会拖动数据。** 用**滚轮**缩放（在坐标轴上滚动则只缩放该轴）；顶行的
-  **Reset**（或 *View all*）恢复显示全部数据。拖动只移动图上画出的对象——光标、
+  **Reset** 恢复显示全部数据。拖动只移动图上画出的对象——光标、
   参考线或积分带的线——在空间扫描上则用于画积分选框（[3.7 节](#37-空间分辨扫描nano-arpes)）；在其他地方拖动不起作用。
 - **EDC → list** / **MDC → list** 把当前显示的曲线作为独立数据集加入主列表
   （见[第 23 节](#35-曲线edcmdc-与曲线拟合)）。
-- **图像右键 → Export** 导出该面板当前显示的内容——数据（`.nxs`）、图片，或
-  矢量坐标轴（`.eps`），见[第 28 节](#61-作图器figure-composer)。
+- **Functions → Export** 导出某个面板当前显示的内容——数据（`.nxs`、Igor）、图片，或
+  矢量坐标轴（`.eps`），见[3.8 节](#38-导出单个面板与保存数据)。右键菜单只保留读数光标和弹出窗口。
 - **Functions → Slice → Save slice to the main list / Freeze slice in a new
   window** 保存当前切片的副本。冻结窗口（以及空间 map 上的 *Open this position in
   a new window*）会沿用原面板的最小/最大值和 gamma，便于直接对比。它有自己的
@@ -71,7 +71,7 @@ kz map 会保留它：其查看窗口顶部一行有 **Brillouin zone** 勾选�
   清空。
 - 窗口中有多个面板时，用 **Draw on** 选择画在哪一个上。
 - 移动切片时辅助线保持不变（浏览 map 时 E_F 线始终在 E_F 处），关闭 Plot tools
-  窗口后也保留。面板的 **Export → Image** 也会画出它们（*Include the Plot tools
+  窗口后也保留。面板的 **Functions → Export → Image** 也会画出它们（*Include the Plot tools
   guides*）。
 
 *Plot tools* 用于看数据；要制作论文图，请使用**作图器（Figure composer）**及其
@@ -180,7 +180,7 @@ Voigt 峰，点击放置或 **Find peaks** 自动寻峰；无 / 常数 / 线性 
 
 实空间扫描在**两个窗口**中打开：**空间分布图**（每个位置的总强度），以及旁边
 cut 查看器中的**光标处 E-k 谱**——它带有 cut 查看器自己的工具（Functions、带
-EDC/MDC 的读数光标、Export）。空间图上的**读数光标**（readout cursor，打开时
+EDC/MDC 的读数光标、Functions → Export）。空间图上的**读数光标**（readout cursor，打开时
 默认开启）用来选点：拖动它，或在空间图下方的 **Cursor** 行中输入位置。关闭其中
 任何一个窗口，另一个也会一起关闭。
 
@@ -194,8 +194,8 @@ EDC/MDC 的读数光标、Export）。空间图上的**读数光标**（readout 
 - 在谱上选 **Update the map with this box**：空间图显示所选 **(k, E) 窗口**内的强度
   在样品上的分布——用于寻找畴区或样品边缘。**Full map again** 即恢复完整的空间图。
 
-积分完成后选框即消失，与桌面上的框选一样；需要时再拖一次即可。同一菜单中的
-**Remove the box** 可去掉不想使用的选框。在空间图上拖动红色读数
+积分完成后选框即消失，与桌面上的框选一样；需要时再拖一次即可。不想用的选框，在图上
+任意处**单击一下**即消失，与桌面一样。在空间图上拖动红色读数
 光标本身即可移动光标；在其他地方拖动则画选框。
 
 **E vs position / k vs position**——位于空间图上方一行的两个勾选框
@@ -217,8 +217,8 @@ EDC/MDC 的读数光标、Export）。空间图上的**读数光标**（readout 
 
 ## 3.8 导出单个面板与保存数据
 
-在任意图像上右键 → **Export** → **Data (.nxs, Igor)...**、**Image...** 或 **Axes only
-(.eps)...**。导出的总是该面板当前显示的内容（包括显示范围）：数据导出为本程序
+在查看器的 **Functions** 菜单中选 **Export** → **Data (.nxs, Igor)...**、**Image...** 或 **Axes only
+(.eps)...**（窗口有多个面板时会询问导出哪一个；弹出的单个面板有 **Export** 按钮）。导出的总是该面板当前显示的内容（包括显示范围）：数据导出为本程序
 可重新读取的数据集，或导出给 Igor Pro（`.itx` 文本或 `.ibw` 二进制 wave，带坐标标度、
 单位，元数据写在 wave note 中）；图片应用当前色表（PNG、TIFF 或 JPEG，可设定尺寸和 dpi，
 可带或不带坐标轴，如有 Plot tools 辅助线或布里渊区也可一并画出）；或者把边框、刻度
