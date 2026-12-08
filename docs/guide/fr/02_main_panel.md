@@ -53,8 +53,15 @@ désélectionnées : rien d'invisible n'est traité.
 **Le cadre Datasets** (panneau d'outils, entre les outils et Memory) contient
 le reste de ce qui se fait aux lignes : **Experiment info**, **Log format...**
 et **Auto Exp. log** côte à côte (voir [le journal d'expérience](#23-le-journal-dexpérience)),
-**Rename**, **Save** et **Remove** sur une ligne, et **Session log...**. Ses
-boutons se grisent quand ils ne conviennent pas à la sélection.
+**Rename**, **Save** et **Remove** sur une ligne, puis **Swap axes...** et
+**Session log...**. Ses boutons se grisent quand ils ne conviennent pas à la
+sélection.
+
+**Swap axes...** échange deux axes quelconques du jeu de données sélectionné
+— les données, les valeurs des axes et leurs titres — dans une nouvelle
+ligne marquée `[swap ...]` (l'original reste tel quel) : x et y d'une carte
+spatiale, la fente et l'énergie d'une coupe, le déflecteur et l'énergie
+d'une carte.
 
 ## 2.2 Charger des données
 

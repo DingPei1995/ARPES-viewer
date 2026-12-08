@@ -261,7 +261,7 @@ value** (and redraws what depends on it) — in every window of the program it
 never presses Next, Close or any other button, whatever the value set going
 (even a computation with a progress bar); only a button that has the focus
 answers Enter. Where a window redraws only on a button — the Brillouin-zone
-tool's **Plot**, a viewer's selection-box **Refresh**, the core-level zoom's
+tool's **Plot**, the core-level zoom's
 **Show** — Enter in its fields does that redraw, and nothing else. What you set is **kept**: the window opens as you left
 it (**Restore defaults** at the bottom left starts afresh).
 

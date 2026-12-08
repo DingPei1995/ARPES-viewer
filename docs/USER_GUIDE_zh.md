@@ -2,7 +2,7 @@
 
 *[English version](USER_GUIDE_en.md) · [Version française](USER_GUIDE_fr.md)*
 
-*最后更新：2026 年 12 月 8 日 —— 适用于 ARPES viewer v1.4.1*
+*最后更新：2026 年 12 月 8 日 —— 适用于 ARPES viewer v1.4.2*
 
 版本号及日期显示在主窗口的标题栏和最下一行。bug 报告、问题和最新版本：
 <https://github.com/DingPei1995/ARPES-viewer>（报告 bug 时请注明版本号）。
@@ -366,8 +366,12 @@ AI 智能体可以替你操作本程序（[第七部分](#第七部分-ai-智能
 
 **Datasets 区**（工具面板中，位于工具和 Memory 之间）包含其余对行本身的操作：
 **Experiment info**、并排的 **Log format...** 与 **Auto Exp. log**（见[实验记录](#23-实验记录)）、
-同一行的 **Rename**、**Save**、**Remove**，以及 **Session log...**。不适用于当前选择时，
+同一行的 **Rename**、**Save**、**Remove**，以及 **Swap axes...** 和 **Session log...**。不适用于当前选择时，
 这些按钮会变灰。
+
+**Swap axes...** 交换所选数据集的任意两个坐标轴——数据、坐标值及其标题一起交换——
+结果作为新的一行（名称带 `[swap ...]`）加入列表，原数据不变：例如空间图的 x 与 y、
+cut 的狭缝角与能量、map 的偏转角与能量。
 
 ## 2.2 载入数据
 
@@ -547,12 +551,12 @@ map)* 和 *Convert to momentum (kz, k∥)*（见[第 14 节](#410-对齐-kz-map-
   设置积分窗口，并在图上以半透明带显示。在 **Cursor** 行输入坐标并回车，可把
   光标精确放到该位置。
 - **鼠标不会拖动数据。** 用**滚轮**缩放（在坐标轴上滚动则只缩放该轴）；顶行的
-  **Reset**（或 *View all*）恢复显示全部数据。拖动只移动图上画出的对象——光标、
+  **Reset** 恢复显示全部数据。拖动只移动图上画出的对象——光标、
   参考线或积分带的线——在空间扫描上则用于画积分选框（[3.7 节](#37-空间分辨扫描nano-arpes)）；在其他地方拖动不起作用。
 - **EDC → list** / **MDC → list** 把当前显示的曲线作为独立数据集加入主列表
   （见[第 23 节](#35-曲线edcmdc-与曲线拟合)）。
-- **图像右键 → Export** 导出该面板当前显示的内容——数据（`.nxs`）、图片，或
-  矢量坐标轴（`.eps`），见[第 28 节](#61-作图器figure-composer)。
+- **Functions → Export** 导出某个面板当前显示的内容——数据（`.nxs`、Igor）、图片，或
+  矢量坐标轴（`.eps`），见[3.8 节](#38-导出单个面板与保存数据)。右键菜单只保留读数光标和弹出窗口。
 - **Functions → Slice → Save slice to the main list / Freeze slice in a new
   window** 保存当前切片的副本。冻结窗口（以及空间 map 上的 *Open this position in
   a new window*）会沿用原面板的最小/最大值和 gamma，便于直接对比。它有自己的
@@ -597,7 +601,7 @@ kz map 会保留它：其查看窗口顶部一行有 **Brillouin zone** 勾选�
   清空。
 - 窗口中有多个面板时，用 **Draw on** 选择画在哪一个上。
 - 移动切片时辅助线保持不变（浏览 map 时 E_F 线始终在 E_F 处），关闭 Plot tools
-  窗口后也保留。面板的 **Export → Image** 也会画出它们（*Include the Plot tools
+  窗口后也保留。面板的 **Functions → Export → Image** 也会画出它们（*Include the Plot tools
   guides*）。
 
 *Plot tools* 用于看数据；要制作论文图，请使用**作图器（Figure composer）**及其
@@ -706,7 +710,7 @@ Voigt 峰，点击放置或 **Find peaks** 自动寻峰；无 / 常数 / 线性 
 
 实空间扫描在**两个窗口**中打开：**空间分布图**（每个位置的总强度），以及旁边
 cut 查看器中的**光标处 E-k 谱**——它带有 cut 查看器自己的工具（Functions、带
-EDC/MDC 的读数光标、Export）。空间图上的**读数光标**（readout cursor，打开时
+EDC/MDC 的读数光标、Functions → Export）。空间图上的**读数光标**（readout cursor，打开时
 默认开启）用来选点：拖动它，或在空间图下方的 **Cursor** 行中输入位置。关闭其中
 任何一个窗口，另一个也会一起关闭。
 
@@ -720,8 +724,8 @@ EDC/MDC 的读数光标、Export）。空间图上的**读数光标**（readout 
 - 在谱上选 **Update the map with this box**：空间图显示所选 **(k, E) 窗口**内的强度
   在样品上的分布——用于寻找畴区或样品边缘。**Full map again** 即恢复完整的空间图。
 
-积分完成后选框即消失，与桌面上的框选一样；需要时再拖一次即可。同一菜单中的
-**Remove the box** 可去掉不想使用的选框。在空间图上拖动红色读数
+积分完成后选框即消失，与桌面上的框选一样；需要时再拖一次即可。不想用的选框，在图上
+任意处**单击一下**即消失，与桌面一样。在空间图上拖动红色读数
 光标本身即可移动光标；在其他地方拖动则画选框。
 
 **E vs position / k vs position**——位于空间图上方一行的两个勾选框
@@ -743,8 +747,8 @@ EDC/MDC 的读数光标、Export）。空间图上的**读数光标**（readout 
 
 ## 3.8 导出单个面板与保存数据
 
-在任意图像上右键 → **Export** → **Data (.nxs, Igor)...**、**Image...** 或 **Axes only
-(.eps)...**。导出的总是该面板当前显示的内容（包括显示范围）：数据导出为本程序
+在查看器的 **Functions** 菜单中选 **Export** → **Data (.nxs, Igor)...**、**Image...** 或 **Axes only
+(.eps)...**（窗口有多个面板时会询问导出哪一个；弹出的单个面板有 **Export** 按钮）。导出的总是该面板当前显示的内容（包括显示范围）：数据导出为本程序
 可重新读取的数据集，或导出给 Igor Pro（`.itx` 文本或 `.ibw` 二进制 wave，带坐标标度、
 单位，元数据写在 wave note 中）；图片应用当前色表（PNG、TIFF 或 JPEG，可设定尺寸和 dpi，
 可带或不带坐标轴，如有 Plot tools 辅助线或布里渊区也可一并画出）；或者把边框、刻度
@@ -952,42 +956,47 @@ Fermi–Dirac 函数，起点为文件记录的 E_F，没有记录时取角度�
 ## 4.8 芯能级检查（Core-level check）
 
 宽范围的芯能级扫描也以 cut 的形式列出。选中它，点工具面板 → Basic →
-**Core-level check...**，即可判断各个峰的来源。
+**Core-level check...**，即可判断各个峰的来源。打开时不再询问任何东西：E_F
+由费米边拟合得到（窗口不含费米边时取 hν − W，图上方一行会说明用的是哪个），
+窗口以结合能为横轴显示**原始的角度积分 EDC**。程序不再自动寻峰和判读——峰由您来
+标，旁边的另一个窗口猜测它们是什么。
 
-1. 输入样品所含元素——`NbSCl` 或 `Nb, S, Cl`——然后按 **Next**。
-   *Match within*（0.5 eV）是峰与手册中结合能的最大偏差，在此范围内即认为是样品信号。
+![芯能级检查](images/core_level_check.png)
 
-   ![元素](images/core_level_elements.png)
+**标峰**：**Click to add peak** 打开时（窗口打开时即为打开），在图上单击即标一个
+峰，其位置由局部拟合精修。每个峰是一条带编号和猜测结果的竖线：**拖动**它即可移动
+该峰（放在哪里就在哪里）。**Remove selected** 删除图下表格中选中的峰，**Clear**
+全部删除。**Log counts** 可在强峰旁看清弱峰。**Energy reference...** 检查或修改光子
+能量、功函数和 E_F（若 hν − E_F 明显偏离 4–5 eV，说明光子能量不准）；已标的峰在
+数据上的位置不变。
 
-2. 检查能量参考。若窗口内包含费米边，则拟合得到 E_F；否则取 hν − W。
-   如光子能量、功函数或 E_F 有误可直接修改（绿色竖线可拖动）；若 hν − E_F
-   明显偏离 4–5 eV，说明光子能量不准。按 **Analyse**。
+**元素窗口（Elements）** 在其右侧打开。在这里输入**样品所含元素**——`NbSCl` 或
+`Nb, S, Cl`。程序把所有元素（放射性和剧毒元素除外）与已标的峰在 *Match within*
+（1 eV）内比较：元素表列出能解释某个峰的元素及其依据，分为 **sample**（绿色）和
+其余的 **contamination?**（橙色；未输入样品时为 *candidate*）；峰表给出每个峰最可能
+的能级和其他可能。**自旋-轨道双峰**会被考虑：p、d、f 能级是按表列劈裂出现的两个峰
+（Cu 3p3/2 与 3p1/2 相距 2.2 eV；Nb 3d5/2 与 3d3/2 相距 2.7 eV）——两个都标了会
+加分，只标了一个而另一个本应在窗口内则会减分，备注中会说明缺了哪一个。
+**Sample's levels on the plot** 用灰色虚线画出样品的表列能级；**Chemical states**
+加入氧化物、氯化物、各种碳等的典型值；**Peak table...** 列出所有表列能级，可按元素
+和范围筛选：查找某个峰、在图上显示某能级，或将其添加为峰。
 
-   ![能量参考](images/core_level_reference.png)
+![元素](images/core_level_elements.png)
 
-3. 结果：以结合能为横轴的积分 EDC，每个峰都有标注——绿色 *sample*
-   （标出轨道），橙色 *uncertain*（2 eV 内有样品能级：化学位移或荷电，由您判断），
-   红色 *not the sample*（列出可能的常见元素：污染、高次光、俄歇峰）。
-   点击表格某行可查看全部候选；在 *Assignment* 列可填写您自己的判读。
+**重叠峰：放大窗口**。**Select range** 在图上显示一个可拖动的区间；**Zoom
+window...** 把该区间（或当前视图）在独立窗口中打开，带光标和负二阶导数（可除以
+强度，这样强峰旁的肩峰也和强峰一样清楚）。**Fit peaks** 把区间内**所有已标的峰
+一起拟合**——每个峰一个高斯，加倾斜背景；没有标峰时以二阶导数的明显极大为初值——
+并列出各峰的中心、宽度和面积，各分量以虚线画出。**Use fitted positions** 把已标
+的峰移到拟合中心（或新标出）。**Add to list** 把该区间作为 EDC 加入主列表，包含
+数据、拟合、背景和每个峰各一个通道；**To figure composer...** 把它按所见放进
+figure composer。
 
-   ![芯能级检查](images/core_level_check.png)
+![放大窗口：四个峰一起拟合](images/core_level_zoom.png)
 
-**弱峰与手动添加峰**：勾选 **Log counts** 可在强峰旁看清弱峰；**Min height**
-（默认为最强峰的 0.2%）设定可被找到的峰的最小高度。要添加搜索遗漏的峰，按下
-**Click to add peak** 后在图上点击（双击始终有效），或在 *or at* 后输入结合能并点
-**Add**：其位置由局部拟合精修，标记为 ◆，并列出 ±2 eV 内所有表列能级。
-**Remove selected** 删除选中的峰；**Reset peaks** 恢复自动找到的峰并清除手动添加的
-峰。您手动填写的判读在 **Re-analyse** 后仍会保留。
-
-**Peak table...** 列出所有表列能级，可按元素和结合能范围筛选：查找某个峰、在图上
-显示某能级，或以该能级为判读将其添加为峰。**Select range** 在图上显示一个可拖动的
-区间；**Zoom window...** 把该区间（或当前视图）在独立窗口中打开，窗口带光标、光标处
-的高斯拟合，以及除以强度的负二阶导数——强峰旁的肩峰或弱峰也能和强峰一样清楚。
-
-若所有峰整体偏移相同的量，备注中会给出提示，**Apply suggested shift**
-可一键修正（样品荷电或 E_F 有误）。**Add EDC to list** 将结合能标度下的 EDC
-加入列表；**Copy report** 复制全部结果文本。仍有疑问时，换一个光子能量再测：
-芯能级的结合能不变，俄歇峰和高次光会移动。
+**Add EDC to list** 将结合能标度下的整条 EDC 加入列表；**Copy report** 复制峰和
+猜测结果文本。仍有疑问时，换一个光子能量再测：芯能级的结合能不变，俄歇峰和高次光
+会移动。
 
 ## 4.9 Map 的 k 转换
 
@@ -1118,7 +1127,7 @@ Fermi–Dirac 函数，起点为文件记录的 E_F，没有记录时取角度�
 
 ![用勾选框显示布里渊区的 k-map](images/k_map_with_bz.png)
 
-导出时也可以画出它：**Export → Image...** 中有 **Include the Brillouin zone**，
+导出时（**Functions → Export**）也可以画出它：**Image...** 中有 **Include the Brillouin zone**，
 **Axes only (.eps)...** 中有 **Draw the Brillouin zone in the box**，布里渊区会以矢量
 线条叠在 Illustrator 中的图像上。
 
@@ -1617,8 +1626,8 @@ corrections）一样，它**关闭前会先确认**——最后一步的 Close �
 手快多点一下也不会丢掉工作；标题栏的关闭按钮和 Esc 同样会确认。**在输入框中按回车
 只是确认该数值**（并更新相应的图）——在本程序的所有窗口中都不会触发 Next、Close 或
 其他按钮——即使该数值启动了带进度条的计算也一样；只有获得焦点的按钮才响应回车。
-对于只在按下某个按钮时才重画的窗口——布里渊区工具的 **Plot**、查看窗口选区的
-**Refresh**、core-level 放大窗口的 **Show**——在其输入框中按回车就执行这一重画，
+对于只在按下某个按钮时才重画的窗口——布里渊区工具的 **Plot**、core-level 放大窗口的
+**Show**——在其输入框中按回车就执行这一重画，
 不做别的。所设的参数会**保留**：下次打开时窗口恢复
 原样（左下角 **Restore defaults** 可恢复默认）。
 
@@ -2178,7 +2187,7 @@ L.cut_arithmetic("cut GM LH k", "cut GM LV k", operation="asymmetry", normalise=
 
 ## 8.4 版本与更新
 
-标题栏和主面板最下一行显示版本及日期（`ARPES viewer v1.4.1 (updated 2026-12-08)`）。每个版本改了
+标题栏和主面板最下一行显示版本及日期（`ARPES viewer v1.4.2 (updated 2026-12-08)`）。每个版本改了
 什么、为什么改，见 [CHANGELOG](../CHANGELOG.md)。
 
 更新 pip 安装的版本：

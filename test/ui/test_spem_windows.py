@@ -83,7 +83,10 @@ def test_the_box_entries_in_the_right_click_menu(window):
     assert "Full map again" in _menu_texts(spectrum)
     for view in (spatial, spectrum):
         texts = _menu_texts(view)
-        assert "Remove the box" in texts
+        # a click dismisses the box; Export is in Functions; axes are swapped
+        # in the Datasets box; the view's Reset does what View All did
+        for gone in ("Remove the box", "Export", "Swap X and Y", "View All"):
+            assert gone not in texts, texts
         assert not any("Selection" in t or "profile" in t.lower() or "Stack" in t
                        for t in texts), texts
     # no box yet: nothing to apply, nothing to leave
@@ -142,7 +145,7 @@ def test_spectrum_box_integrates_the_map_from_the_menu(window):
     np.testing.assert_allclose(window._spatial_map, expected)
     # a box drawn and removed unused changes nothing
     box.set_corners(-0.4, -0.4, 0.4, -0.2, apply=False)
-    box.action_remove.trigger()
+    box.remove()
     assert window.cut_window.view.selection_roi is None
     np.testing.assert_allclose(window._spatial_map, expected)
     box.action_reset.trigger()
@@ -169,6 +172,19 @@ def _drag(app, view, start, end, modifiers=None, button=None):
     for step in range(1, 6):
         send(QEvent.MouseMove, start + (end - start) * step / 5, button)
     send(QEvent.MouseButtonRelease, end, Qt.NoButton)
+
+
+def _click(app, view, point):
+    from PyQt5.QtCore import QEvent, QPointF, Qt
+    from PyQt5.QtGui import QMouseEvent
+    import time
+    time.sleep(QApplication.doubleClickInterval() / 1000 + 0.1)
+    viewport = view.ui.graphicsView.viewport()
+    for kind, buttons in ((QEvent.MouseButtonPress, Qt.LeftButton),
+                          (QEvent.MouseButtonRelease, Qt.NoButton)):
+        QApplication.sendEvent(viewport, QMouseEvent(
+            kind, QPointF(point), Qt.LeftButton, buttons, Qt.NoModifier))
+        app.processEvents()
 
 
 def _pixel(view, x, y):
@@ -233,6 +249,11 @@ def test_dragging_draws_the_box(app, window, which):
                   button=button)
             assert view.view_box.viewRange() == range_before
             assert box.corners() == pytest.approx(corners)
+        # a single click on the picture dismisses the box, as on a desktop
+        dismissed = []
+        box.view.selectionDismissed.connect(lambda: dismissed.append(True))
+        _click(app, view, _pixel(view, *other[0]))
+        assert box.corners() is None and dismissed == [True]
     finally:
         target.hide()
 
@@ -360,6 +381,27 @@ def test_the_readout_cursor_picks_the_pixel(window):
     view.set_readout_cursor_visible(False)
     view.set_readout_cursor_visible(True)
     np.testing.assert_allclose(view.readout_position(), (scan.x[4], scan.y[1]))
+
+
+def test_export_is_in_the_functions_menu(window):
+    texts = [a.text() for a in window.function_actions("Export")]
+    assert texts == ["Export data (.nxs, Igor)...", "Export image...",
+                     "Export axes (.eps)..."]
+    dialog = window.export_panel(1)
+    try:
+        assert dialog is not None and dialog.isVisible()
+    finally:
+        dialog.close()
+
+
+def test_a_spatial_scan_can_have_x_and_y_swapped(window):
+    data = window.data
+    result = W.swapped_dataset(data, "s", 0, 1)     # array order: y, x
+    np.testing.assert_allclose(result.scan.value4d,
+                               np.swapaxes(data.scan.value4d, 0, 1))
+    np.testing.assert_allclose(result.scan.x, data.scan.y)
+    assert result.scan.labels["x"] == "Y (mm)"
+    assert "swap" in result.source_label
 
 
 def test_swapping_carries_the_box(window):

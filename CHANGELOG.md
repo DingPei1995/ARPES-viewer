@@ -12,6 +12,47 @@ file is the record of how it got that way.
 
 ---
 
+## 1.4.2 — 2026-12-08
+
+The pictures' right-click menu keeps only what is used there, axes are
+swapped as a dataset operation, and the core-level check takes its peaks by
+hand and guesses the elements in a window of its own.
+
+- **The right-click menu** (owner's request) holds the readout cursor and
+  the pop-out only. *View all* is gone (no drag moves the data any more);
+  *Export* moved to each viewer's **Functions → Export** (Data, Image, Axes
+  only; asking which panel where a window has several) and to a pop-out's
+  *Export* button -- it was not dropped, since the figure composer does not
+  keep guide lines, the BZ overlay or EPS axes; *Remove the box* is gone:
+  a single click on the picture dismisses a SPEM box, as on a desktop.
+- **Swap axes** (owner's request) replaces the spatial map's *Swap X Y*: in
+  the Datasets box, for any dataset, it exchanges any two axes (values,
+  axis values and labels) into a new row; for agents `L.swap_axes`.
+- **Core-level check, redesigned** (owner's request):
+  - nothing is asked on opening: E_F is fitted on the data (hν − W where
+    the window does not hold the edge) and the raw angle-integrated EDC is
+    shown on the binding-energy scale -- the automatic peak search and
+    assignment, which often went wrong, are no longer run;
+  - peaks are marked by hand only: *Click to add peak* (refined by a local
+    fit), then dragged to move; typing an energy and *Add* is gone;
+  - a separate **Elements** window, beside it, guesses the elements from
+    the marked peaks: the sample's elements are typed there, so the others
+    read as contamination; spin-orbit doublets count -- both components of a
+    2p, 3p, 3d, 4f... marked add to the element, a partner that should be
+    in the window and is not marked counts against it. The sample's levels
+    on the plot, the chemical states and the peak table moved there, and
+    the old *Comparison* panel is gone;
+  - the **zoom window** fits every peak of its range together (one
+    Gaussian each on a sloping background; with none marked, the maxima of
+    the second derivative are the starts), lists centres, widths and areas,
+    can move the marked peaks to the fitted centres, and sends the range
+    and its fit to the **main list** (an EDC row: data, fit, background and
+    one channel per peak) or to the **figure composer**;
+  - the window is narrower and can be resized freely;
+  - for agents: `L.guess_elements` and `L.fit_core_levels`
+    (`tools.spectra.corelevel.guess_elements` and `fit_multiplet`).
+- The user guides (§2, §3, §4, §8) say so.
+
 ## 1.4.1 — 2026-12-08
 
 The integration box of a spatial scan is drawn with the mouse and applied

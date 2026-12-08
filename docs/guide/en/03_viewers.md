@@ -27,14 +27,14 @@ another file side by side.
   shown as a shaded band on the image. Type a position into the **Cursor**
   row and press Enter to put it exactly there.
 - **The mouse never drags the data.** Zoom with the **wheel** (over an axis:
-  that axis only); **Reset** in the top row (or *View all*) shows all of it
-  again. A drag moves what is drawn on the picture — the cursor, a guide or
+  that axis only); **Reset** in the top row shows all of it again. A drag moves what is drawn on the picture — the cursor, a guide or
   band line — and on a spatial scan draws the integration box ([§3.7](#37-spatially-resolved-scans-nano-arpes)); elsewhere it does
   nothing.
 - **EDC → list** / **MDC → list** put the curve on screen in the main list as
   a dataset of its own (see [§3.5](#35-curves-edcs-mdcs-and-the-curve-fit)).
-- **Right-click the image → Export** saves what the panel shows — data
-  (`.nxs`), an image, or vector axes (`.eps`); see [§6.1](#61-the-figure-composer).
+- **Functions → Export** saves what a panel shows — data (`.nxs`, Igor),
+  an image, or vector axes (`.eps`); see [§3.8](#38-exporting-a-panel-and-saving-data).
+  The right-click menu holds only the readout cursor and the pop-out.
 - **Functions → Slice → Save slice to the main list / Freeze slice in a new
   window** keeps a copy of the slice on screen. The frozen window (and *Open
   this position in a new window* on a spatial map) opens with the panel's
@@ -85,7 +85,7 @@ front of you**:
 - In a window with more than one panel, **Draw on** chooses which.
 - Guides stay while the slice moves (an E_F line stays at E_F as you scroll
   through a map) and while the Plot tools window is closed. The panel's
-  **Export → Image** draws them too (*Include the Plot tools guides*).
+  **Functions → Export → Image** draws them too (*Include the Plot tools guides*).
 
 *Plot tools* are for looking at the data. To make a figure for a paper, use
 the **figure composer** and its **Figure tools** ([§6.1](#61-the-figure-composer)).
@@ -212,7 +212,7 @@ A spin EDC opens with one curve per spin channel:
 A real-space scan opens in **two windows**: the **spatial map** (the total
 intensity at each position) and, beside it, the **E vs k spectrum at the
 cursor** in the cut viewer — with the cut viewer's own tools (Functions, the
-readout cursor with EDC/MDC, Export). On the map, the **readout cursor**
+readout cursor with EDC/MDC, Functions → Export). On the map, the **readout cursor**
 (on from the start) picks the point: drag it, or type a position in the
 **Cursor** row under the map. Closing either window closes both.
 
@@ -231,8 +231,8 @@ computed while you draw, so a large scan is read only when you ask:
   or a flake edge is found. **Full map again** gives the full map back.
 
 Once the integration is done the box disappears, as a desktop selection
-does; drag again for another one. **Remove the box** (same menu) takes away
-a box you do not want to use. On the map, drag the red readout cursor itself to move it; a drag
+does; drag again for another one. A box you do not want goes with a
+**single click** anywhere on the picture, as on a desktop. On the map, drag the red readout cursor itself to move it; a drag
 anywhere else draws a box.
 
 **E vs position / k vs position** — two tick boxes on the row above the map
@@ -258,8 +258,9 @@ line to move it; untick the entry to remove it.
 
 ## 3.8 Exporting a panel and saving data
 
-Right-click any image → **Export** → **Data (.nxs, Igor)...**, **Image...** or
-**Axes only (.eps)...**. It always exports exactly what the panel shows
+In a viewer's **Functions** menu, **Export** → **Data (.nxs, Igor)...**,
+**Image...** or **Axes only (.eps)...** (in a window with several panels it
+asks which; a popped-out panel has an **Export** button). It always exports exactly what the panel shows
 (range and all): the data as a dataset this program reads back, or for
 Igor Pro (`.itx` text or `.ibw` binary wave, with the axes scaled, the units
 set and the metadata in the wave note); an image

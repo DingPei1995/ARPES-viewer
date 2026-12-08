@@ -2,7 +2,7 @@
 
 *[中文版 / Chinese version](USER_GUIDE_zh.md) · [Version française](USER_GUIDE_fr.md)*
 
-*Last updated: 8 December 2026 — for ARPES viewer v1.4.1*
+*Last updated: 8 December 2026 — for ARPES viewer v1.4.2*
 
 The version and its date are in the main window's title bar and on its last
 line. Bug reports, questions and the latest version:
@@ -427,8 +427,13 @@ not fit the selection is greyed, with the reason in its tooltip.
 **The Datasets box** (tool panel, between the tools and Memory) holds the
 rest of what is done to the rows: **Experiment info**, **Log format...** and
 **Auto Exp. log** side by side (see [the experiment log](#23-the-experiment-log)),
-**Rename**, **Save** and **Remove** on one row, and **Session log...**. Its
-buttons grey out when they do not fit the selection.
+**Rename**, **Save** and **Remove** on one row, then **Swap axes...** and
+**Session log...**. Its buttons grey out when they do not fit the selection.
+
+**Swap axes...** exchanges any two axes of the selected dataset -- the data,
+the axis values and their titles -- into a new row tagged `[swap ...]` (the
+original stays): x and y of a spatial map, the slit and the energy of a
+cut, the deflector and the energy of a map.
 
 **Finding and ordering rows.** The **search box** above the list shows only
 the rows whose name or kind holds every word typed (`map 80K`); clear it to
@@ -667,14 +672,14 @@ another file side by side.
   shown as a shaded band on the image. Type a position into the **Cursor**
   row and press Enter to put it exactly there.
 - **The mouse never drags the data.** Zoom with the **wheel** (over an axis:
-  that axis only); **Reset** in the top row (or *View all*) shows all of it
-  again. A drag moves what is drawn on the picture — the cursor, a guide or
+  that axis only); **Reset** in the top row shows all of it again. A drag moves what is drawn on the picture — the cursor, a guide or
   band line — and on a spatial scan draws the integration box ([§3.7](#37-spatially-resolved-scans-nano-arpes)); elsewhere it does
   nothing.
 - **EDC → list** / **MDC → list** put the curve on screen in the main list as
   a dataset of its own (see [§3.5](#35-curves-edcs-mdcs-and-the-curve-fit)).
-- **Right-click the image → Export** saves what the panel shows — data
-  (`.nxs`), an image, or vector axes (`.eps`); see [§6.1](#61-the-figure-composer).
+- **Functions → Export** saves what a panel shows — data (`.nxs`, Igor),
+  an image, or vector axes (`.eps`); see [§3.8](#38-exporting-a-panel-and-saving-data).
+  The right-click menu holds only the readout cursor and the pop-out.
 - **Functions → Slice → Save slice to the main list / Freeze slice in a new
   window** keeps a copy of the slice on screen. The frozen window (and *Open
   this position in a new window* on a spatial map) opens with the panel's
@@ -725,7 +730,7 @@ front of you**:
 - In a window with more than one panel, **Draw on** chooses which.
 - Guides stay while the slice moves (an E_F line stays at E_F as you scroll
   through a map) and while the Plot tools window is closed. The panel's
-  **Export → Image** draws them too (*Include the Plot tools guides*).
+  **Functions → Export → Image** draws them too (*Include the Plot tools guides*).
 
 *Plot tools* are for looking at the data. To make a figure for a paper, use
 the **figure composer** and its **Figure tools** ([§6.1](#61-the-figure-composer)).
@@ -852,7 +857,7 @@ A spin EDC opens with one curve per spin channel:
 A real-space scan opens in **two windows**: the **spatial map** (the total
 intensity at each position) and, beside it, the **E vs k spectrum at the
 cursor** in the cut viewer — with the cut viewer's own tools (Functions, the
-readout cursor with EDC/MDC, Export). On the map, the **readout cursor**
+readout cursor with EDC/MDC, Functions → Export). On the map, the **readout cursor**
 (on from the start) picks the point: drag it, or type a position in the
 **Cursor** row under the map. Closing either window closes both.
 
@@ -871,8 +876,8 @@ computed while you draw, so a large scan is read only when you ask:
   or a flake edge is found. **Full map again** gives the full map back.
 
 Once the integration is done the box disappears, as a desktop selection
-does; drag again for another one. **Remove the box** (same menu) takes away
-a box you do not want to use. On the map, drag the red readout cursor itself to move it; a drag
+does; drag again for another one. A box you do not want goes with a
+**single click** anywhere on the picture, as on a desktop. On the map, drag the red readout cursor itself to move it; a drag
 anywhere else draws a box.
 
 **E vs position / k vs position** — two tick boxes on the row above the map
@@ -898,8 +903,9 @@ line to move it; untick the entry to remove it.
 
 ## 3.8 Exporting a panel and saving data
 
-Right-click any image → **Export** → **Data (.nxs, Igor)...**, **Image...** or
-**Axes only (.eps)...**. It always exports exactly what the panel shows
+In a viewer's **Functions** menu, **Export** → **Data (.nxs, Igor)...**,
+**Image...** or **Axes only (.eps)...** (in a window with several panels it
+asks which; a popped-out panel has an **Export** button). It always exports exactly what the panel shows
 (range and all): the data as a dataset this program reads back, or for
 Igor Pro (`.itx` text or `.ibw` binary wave, with the axes scaled, the units
 set and the metadata in the wave note); an image
@@ -1163,54 +1169,62 @@ the only choice when only this cut was measured.
 
 A wide scan of the core levels is listed as a cut too. Select it and press
 tool panel → Basic → **Core-level check...** to find out what its peaks are.
+Nothing is asked: E_F is fitted on the Fermi edge (hν − W when the window
+does not hold it; the line above the plot says which), and the window shows
+the **raw angle-integrated EDC** on a binding-energy axis. No peak is
+searched for or named automatically -- you mark them, and a second window
+beside it guesses what they are.
 
-1. Type the sample's elements — `NbSCl` or `Nb, S, Cl` — and press **Next**.
-   *Match within* (0.5 eV) is how close a peak must be to a tabulated level
-   to count as the sample's.
+![Core-level check](images/core_level_check.png)
 
-   ![Elements](images/core_level_elements.png)
+**Marking peaks.** With **Click to add peak** on (as it opens), a click on
+the plot marks a peak; its position is refined by a local fit. Each peak is
+a vertical line with its number and guess: **drag** it to move the peak
+(where you drop it is where it stays). **Remove selected** drops the peaks
+selected in the table under the plot, **Clear** drops them all. **Log
+counts** shows weak lines next to a strong one. **Energy reference...**
+checks or changes the photon energy, the work function and E_F (a
+hν − E_F far from 4–5 eV means the photon energy is off); the marked peaks
+keep their place on the data.
 
-2. Check the energy reference. E_F is fitted when the window holds the
-   Fermi edge, otherwise put at hν − W. Change the photon energy, the work
-   function or E_F if they are wrong (the green line can be dragged); a
-   hν − E_F far from 4–5 eV means the photon energy is off. Press
-   **Analyse**.
+**The Elements window** opens beside it. Type the **sample's elements**
+there -- `NbSCl` or `Nb, S, Cl`. Every element (radioactive and highly toxic
+ones left out) is compared with the marked peaks, within *Match within*
+(1 eV): the element table lists those that explain a peak, with their
+evidence, as **sample** (green) or, for the others, **contamination?**
+(orange; *candidate* while no sample is typed); the peak table gives each
+peak its likeliest level and the other possibilities. **Spin-orbit
+doublets** count: a p, d or f level is two peaks at a tabulated splitting
+(Cu 3p3/2 and 3p1/2, 2.2 eV apart; Nb 3d5/2 and 3d3/2, 2.7 eV) -- both
+marked counts for the element, one marked while its partner should be in
+the window counts against it, and the notes say which partner is missing.
+**Sample's levels on the plot** draws the sample's tabulated levels as grey
+dashed lines; **Chemical states** adds typical values for oxides,
+chlorides, carbon species...; **Peak table...** lists every tabulated level,
+filtered by element and range: look a peak up, show a level on the plot, or
+add it as a peak.
 
-   ![Energy reference](images/core_level_reference.png)
+![Elements](images/core_level_elements.png)
 
-3. The results: the EDC on a binding-energy axis, each peak marked —
-   green *sample* (orbital named), orange *uncertain* (a level of the
-   sample within 2 eV: chemical shift or charging — your call), red *not
-   the sample* (common elements that could explain it: contamination,
-   higher-order light, Auger lines). Click a row for the full list of
-   candidates. Type your own assignment in the *Assignment* column.
-
-   ![Core-level check](images/core_level_check.png)
-
-**Weak lines and peaks by hand.** Tick **Log counts** to see weak lines next
-to a strong one; **Min height** (default 0.2 % of the strongest) sets how
-small a found peak may be. To add a peak the search missed, press **Click to
-add peak** and click the plot (a double-click always works), or type its
-binding energy after *or at* and press **Add**: its position is refined by a
-local fit, it is marked ◆, and it is named with every tabulated level within
-±2 eV. **Remove selected** drops peaks; **Reset peaks** brings back the found
-ones and forgets those added by hand. Assignments you typed survive a
-**Re-analyse**.
-
-**Peak table...** lists every tabulated level, filtered by element and
-binding-energy range: look a peak up, show a level on the plot, or add it as
-a peak with that level as its assignment. **Select range** shows a band you
+**Overlapping peaks: the zoom window.** **Select range** shows a band to
 drag over a region; **Zoom window...** opens it (or the current view) in a
-window of its own with a cursor, a Gaussian fit at the cursor, and the
-negative second derivative divided by the intensity — which shows a shoulder
-or a weak line beside a strong one as clearly as the strong one.
+window of its own, with a cursor and the negative second derivative
+(optionally divided by the intensity, which shows a shoulder beside a
+strong line as clearly as the line). **Fit peaks** fits **every peak marked
+in the range together** -- one Gaussian each on a sloping background; with
+none marked, the clear maxima of the second derivative are the starts --
+and lists each centre, width and area; the components are drawn dashed.
+**Use fitted positions** moves the marked peaks to the fitted centres (or
+marks them). **Add to list** puts the range in the main list as an EDC row
+with the data, the fit, the background and one channel per peak; **To
+figure composer...** puts it, as drawn, in a figure composer.
 
-If every peak is off by the same amount, the notes say so and **Apply
-suggested shift** corrects it (a charged sample, or a wrong E_F). **Add EDC
-to list** lists the EDC on the binding-energy scale; **Copy report** copies
-the whole result as text. Measuring at a second photon energy settles what
-stays doubtful: core levels stay put in binding energy, Auger lines and
-higher-order light move.
+![Zoom window with a fit of four peaks](images/core_level_zoom.png)
+
+**Add EDC to list** lists the whole EDC on the binding-energy scale; **Copy
+report** copies the peaks and the guess as text. Measuring at a second
+photon energy settles what stays doubtful: core levels stay put in binding
+energy, Auger lines and higher-order light move.
 
 ## 4.9 Converting a map to momentum
 
@@ -1376,7 +1390,7 @@ the **Brillouin zone** tick box on the top row. **Clear overlay** removes it.
 
 ![k-map with the zone shown by its tick box](images/k_map_with_bz.png)
 
-Its exports can draw it too: **Export → Image...** has **Include the
+Its exports (**Functions → Export**) can draw it too: **Image...** has **Include the
 Brillouin zone**, and **Axes only (.eps)...** has **Draw the Brillouin zone in
 the box**, so the zone comes out as vector lines over the image in
 Illustrator.
@@ -2025,7 +2039,7 @@ value** (and redraws what depends on it) — in every window of the program it
 never presses Next, Close or any other button, whatever the value set going
 (even a computation with a progress bar); only a button that has the focus
 answers Enter. Where a window redraws only on a button — the Brillouin-zone
-tool's **Plot**, a viewer's selection-box **Refresh**, the core-level zoom's
+tool's **Plot**, the core-level zoom's
 **Show** — Enter in its fields does that redraw, and nothing else. What you set is **kept**: the window opens as you left
 it (**Restore defaults** at the bottom left starts afresh).
 
@@ -2741,7 +2755,7 @@ If the program does not start at all, the launcher's log
 ## 8.4 Versions and updates
 
 The title bar and the main panel's last line show the version and its date
-(`ARPES viewer v1.4.1 (updated 2026-12-08)`). What changed in each version,
+(`ARPES viewer v1.4.2 (updated 2026-12-08)`). What changed in each version,
 and why, is in the [CHANGELOG](../CHANGELOG.md).
 
 To update a pip installation:

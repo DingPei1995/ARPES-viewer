@@ -243,54 +243,62 @@ the only choice when only this cut was measured.
 
 A wide scan of the core levels is listed as a cut too. Select it and press
 tool panel → Basic → **Core-level check...** to find out what its peaks are.
+Nothing is asked: E_F is fitted on the Fermi edge (hν − W when the window
+does not hold it; the line above the plot says which), and the window shows
+the **raw angle-integrated EDC** on a binding-energy axis. No peak is
+searched for or named automatically -- you mark them, and a second window
+beside it guesses what they are.
 
-1. Type the sample's elements — `NbSCl` or `Nb, S, Cl` — and press **Next**.
-   *Match within* (0.5 eV) is how close a peak must be to a tabulated level
-   to count as the sample's.
+![Core-level check](../../images/core_level_check.png)
 
-   ![Elements](../../images/core_level_elements.png)
+**Marking peaks.** With **Click to add peak** on (as it opens), a click on
+the plot marks a peak; its position is refined by a local fit. Each peak is
+a vertical line with its number and guess: **drag** it to move the peak
+(where you drop it is where it stays). **Remove selected** drops the peaks
+selected in the table under the plot, **Clear** drops them all. **Log
+counts** shows weak lines next to a strong one. **Energy reference...**
+checks or changes the photon energy, the work function and E_F (a
+hν − E_F far from 4–5 eV means the photon energy is off); the marked peaks
+keep their place on the data.
 
-2. Check the energy reference. E_F is fitted when the window holds the
-   Fermi edge, otherwise put at hν − W. Change the photon energy, the work
-   function or E_F if they are wrong (the green line can be dragged); a
-   hν − E_F far from 4–5 eV means the photon energy is off. Press
-   **Analyse**.
+**The Elements window** opens beside it. Type the **sample's elements**
+there -- `NbSCl` or `Nb, S, Cl`. Every element (radioactive and highly toxic
+ones left out) is compared with the marked peaks, within *Match within*
+(1 eV): the element table lists those that explain a peak, with their
+evidence, as **sample** (green) or, for the others, **contamination?**
+(orange; *candidate* while no sample is typed); the peak table gives each
+peak its likeliest level and the other possibilities. **Spin-orbit
+doublets** count: a p, d or f level is two peaks at a tabulated splitting
+(Cu 3p3/2 and 3p1/2, 2.2 eV apart; Nb 3d5/2 and 3d3/2, 2.7 eV) -- both
+marked counts for the element, one marked while its partner should be in
+the window counts against it, and the notes say which partner is missing.
+**Sample's levels on the plot** draws the sample's tabulated levels as grey
+dashed lines; **Chemical states** adds typical values for oxides,
+chlorides, carbon species...; **Peak table...** lists every tabulated level,
+filtered by element and range: look a peak up, show a level on the plot, or
+add it as a peak.
 
-   ![Energy reference](../../images/core_level_reference.png)
+![Elements](../../images/core_level_elements.png)
 
-3. The results: the EDC on a binding-energy axis, each peak marked —
-   green *sample* (orbital named), orange *uncertain* (a level of the
-   sample within 2 eV: chemical shift or charging — your call), red *not
-   the sample* (common elements that could explain it: contamination,
-   higher-order light, Auger lines). Click a row for the full list of
-   candidates. Type your own assignment in the *Assignment* column.
-
-   ![Core-level check](../../images/core_level_check.png)
-
-**Weak lines and peaks by hand.** Tick **Log counts** to see weak lines next
-to a strong one; **Min height** (default 0.2 % of the strongest) sets how
-small a found peak may be. To add a peak the search missed, press **Click to
-add peak** and click the plot (a double-click always works), or type its
-binding energy after *or at* and press **Add**: its position is refined by a
-local fit, it is marked ◆, and it is named with every tabulated level within
-±2 eV. **Remove selected** drops peaks; **Reset peaks** brings back the found
-ones and forgets those added by hand. Assignments you typed survive a
-**Re-analyse**.
-
-**Peak table...** lists every tabulated level, filtered by element and
-binding-energy range: look a peak up, show a level on the plot, or add it as
-a peak with that level as its assignment. **Select range** shows a band you
+**Overlapping peaks: the zoom window.** **Select range** shows a band to
 drag over a region; **Zoom window...** opens it (or the current view) in a
-window of its own with a cursor, a Gaussian fit at the cursor, and the
-negative second derivative divided by the intensity — which shows a shoulder
-or a weak line beside a strong one as clearly as the strong one.
+window of its own, with a cursor and the negative second derivative
+(optionally divided by the intensity, which shows a shoulder beside a
+strong line as clearly as the line). **Fit peaks** fits **every peak marked
+in the range together** -- one Gaussian each on a sloping background; with
+none marked, the clear maxima of the second derivative are the starts --
+and lists each centre, width and area; the components are drawn dashed.
+**Use fitted positions** moves the marked peaks to the fitted centres (or
+marks them). **Add to list** puts the range in the main list as an EDC row
+with the data, the fit, the background and one channel per peak; **To
+figure composer...** puts it, as drawn, in a figure composer.
 
-If every peak is off by the same amount, the notes say so and **Apply
-suggested shift** corrects it (a charged sample, or a wrong E_F). **Add EDC
-to list** lists the EDC on the binding-energy scale; **Copy report** copies
-the whole result as text. Measuring at a second photon energy settles what
-stays doubtful: core levels stay put in binding energy, Auger lines and
-higher-order light move.
+![Zoom window with a fit of four peaks](../../images/core_level_zoom.png)
+
+**Add EDC to list** lists the whole EDC on the binding-energy scale; **Copy
+report** copies the peaks and the guess as text. Measuring at a second
+photon energy settles what stays doubtful: core levels stay put in binding
+energy, Auger lines and higher-order light move.
 
 ## 4.9 Converting a map to momentum
 
@@ -456,7 +464,7 @@ the **Brillouin zone** tick box on the top row. **Clear overlay** removes it.
 
 ![k-map with the zone shown by its tick box](../../images/k_map_with_bz.png)
 
-Its exports can draw it too: **Export → Image...** has **Include the
+Its exports (**Functions → Export**) can draw it too: **Image...** has **Include the
 Brillouin zone**, and **Axes only (.eps)...** has **Draw the Brillouin zone in
 the box**, so the zone comes out as vector lines over the image in
 Illustrator.
