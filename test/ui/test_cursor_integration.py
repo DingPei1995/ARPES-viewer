@@ -1,6 +1,7 @@
-"""Right-click -> "Integrate around the cursor..." (owner, 2026-12-08): under
-"Readout cursor" on a cut, where it sets the windows the EDC and MDC are
-summed over; greyed while the cursor is off; not on a map's picture. The
+"""Right-click -> "Integrate around the cursor" (owner, 2026-12-08): a
+tick-box under "Readout cursor" on a cut, opening the EDC and MDC windows as
+bands whose edges are dragged; greyed while the cursor is off; not on a
+map's picture. The
 spatial map of a SPEM scan is in test_spem_windows.py.
 
 Needs Qt; run headless with QT_QPA_PLATFORM=offscreen.
@@ -37,43 +38,48 @@ def test_a_cut_sums_its_edc_and_mdc_around_the_cursor(app):
     window = W.CutWindow(data, "cut", "gray", False)
     try:
         view, curves = window.view, window.panel.curves
+        action = view.action_integrate
         texts = _texts(view)
-        assert texts.index("Integrate around the cursor...") == texts.index("Readout cursor") + 1
+        assert texts.index("Integrate around the cursor") == texts.index("Readout cursor") + 1
         # greyed without the cursor
         view.set_readout_cursor_visible(False)
-        assert view.action_integrate.isVisible()
-        assert not view.action_integrate.isEnabled()
-        assert view.open_cursor_integration() is None
+        assert action.isVisible() and not action.isEnabled()
         view.set_readout_cursor_visible(True)
-        assert view.action_integrate.isEnabled()
-
-        dialog = view.open_cursor_integration()
-        assert view.open_cursor_integration() is dialog        # one at a time
-        form = dialog.layout().itemAt(1).layout()
-        labels = [form.itemAt(r, form.LabelRole).widget().text() for r in range(2)]
-        assert "EDC" in labels[0] and "Angle" in labels[0]
-        assert "MDC" in labels[1] and "E - E_F" in labels[1]
+        assert action.isEnabled() and not action.isChecked()
 
         view.set_readout_index(20, 12)
-        dialog.set_widths(1.0, 0.1)
-        # the same as the boxes under the picture, both ways
-        assert curves.edc_width.value() == 1.0 and curves.mdc_width.value() == 0.1
-        curves.mdc_width.setValue(0.05)
-        assert dialog.boxes[1][0].value() == 0.05
-        # the EDC sums the columns within 1 deg of the cursor
-        columns = np.flatnonzero(np.abs(ANGLE - ANGLE[20]) <= 1.0 + 1e-9)
-        assert columns.size == 5
+        # ticked: bands two points either way, as the +/- boxes
+        action.setChecked(True)
+        assert curves.edc_width.value() == pytest.approx(1.0)      # 2 x 0.5 deg
+        assert curves.mdc_width.value() == pytest.approx(0.1)      # 2 x 0.05 eV
+        vband, hband = view.readout_vband, view.readout_hband
+        assert vband.isVisible() and hband.isVisible()
+        assert all(line.movable for line in vband.lines + hband.lines)
+
+        # an edge of the EDC band dragged out: the window widens, the other
+        # edge follows, centred on the cursor
+        x, y = view.readout_position()
+        vband.lines[1].setValue(x + 1.5)
+        assert curves.edc_width.value() == pytest.approx(1.5)
+        lo, hi = vband.getRegion()
+        assert lo == pytest.approx(x - 1.5) and hi == pytest.approx(x + 1.5)
+        columns = np.flatnonzero(np.abs(ANGLE - ANGLE[20]) <= 1.5 + 1e-9)
+        assert columns.size == 7
         np.testing.assert_allclose(curves.edc_curve.getData()[0],
                                    values[columns].sum(axis=0), rtol=1e-6)
-        # and the bands on the picture show it
-        assert view.band_half_width(view.readout_vband) == 1.0
-        dialog.single_point()
-        assert curves.edc_width.value() == 0.0 and curves.mdc_width.value() == 0.0
-
-        # the cursor switched off closes it; the boxes keep working
-        view.set_readout_cursor_visible(False)
-        assert view.integration_dialog is None
+        # the MDC band's lower edge dragged in
+        hband.lines[0].setValue(y - 0.05)
+        assert curves.mdc_width.value() == pytest.approx(0.05)
+        # typing in the +/- boxes moves the bands too
         curves.edc_width.setValue(0.5)
+        assert vband.getRegion()[1] == pytest.approx(x + 0.5)
+        # unticked: the single line again
+        action.setChecked(False)
+        assert curves.edc_width.value() == 0.0 and curves.mdc_width.value() == 0.0
+        assert not vband.isVisible() and not hband.isVisible()
+        # a +/- typed ticks it
+        curves.mdc_width.setValue(0.1)
+        assert action.isChecked()
     finally:
         window.close()
 
@@ -90,8 +96,7 @@ def test_not_on_a_map(app):
             view = panel.view
             view.set_readout_cursor_visible(True)
             assert not view.action_integrate.isVisible()
-            assert "Integrate around the cursor..." not in [
+            assert "Integrate around the cursor" not in [
                 a.text() for a in view.view_box.menu.actions() if a.isVisible()]
-            assert view.open_cursor_integration() is None
     finally:
         window.close()

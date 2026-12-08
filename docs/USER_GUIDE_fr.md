@@ -286,6 +286,10 @@ plus faible que ceux d'avant (moins de la moitié : arrêté en cours
 d'acquisition) sont laissés de côté ; la barre d'état et le panneau
 Information (`incomplete.note`) disent combien et pourquoi. Les pas faibles
 au milieu d'un balayage viennent de l'échantillon et ne sont jamais touchés.
+Un **balayage spatial (SPEM)** arrêté en cours ne garde que ses **lignes
+complètes** (ou ses colonnes complètes, pour un balayage selon y) : la ligne
+en cours de mesure à l'arrêt et les lignes vides qui suivent sont laissées
+de côté, si bien que chaque pixel de la carte est une mesure.
 
 ## 1.5 Types de données
 
@@ -713,9 +717,11 @@ côte une carte, ses coupes et un autre fichier.
   donne la valeur sous le curseur et, sur une coupe, trace l'**EDC** (à
   droite) et la **MDC** (en dessous) passant par ce point. **EDC ±** /
   **MDC ±** intègrent sur une fenêtre, affichée comme une bande ombrée sur
-  l'image ; les deux mêmes largeurs sont dans clic droit → **Integrate
-  around the cursor...** (juste sous *Readout cursor*, grisé tant que le
-  curseur est éteint ; absent des images d'une carte). Sur une carte
+  l'image. Ou cochez clic droit → **Integrate around the cursor** (juste
+  sous *Readout cursor*, grisé tant que le curseur est éteint ; absent des
+  images d'une carte) : les bandes apparaissent à deux points de part et
+  d'autre, et **glisser le bord d'une bande** l'élargit ou la rétrécit ;
+  décochez pour revenir à la ligne seule. Sur une carte
   spatiale, il somme plutôt le spectre autour du curseur
   ([§3.7](#37-balayages-résolus-spatialement-nano-arpes)). Saisissez une position dans la ligne **Cursor** et appuyez sur
   Entrée pour l'y placer exactement.
@@ -950,11 +956,12 @@ Sur la carte, faites glisser le curseur de lecture rouge lui-même pour le
 déplacer ; un glissé ailleurs trace un cadre.
 
 **Un spectre sommé autour du curseur** — clic droit sur la carte →
-**Integrate around the cursor...** (grisé tant que le curseur est éteint),
-et réglez la distance de part et d'autre en x et en y : le spectre est alors
-**sommé sur les pixels à cette distance du curseur** au lieu du seul pixel
-dessous ; un cadre en tirets sur la carte les montre, et tous deux suivent
-le curseur. **Single point** revient au seul pixel.
+cochez **Integrate around the cursor** (grisé tant que le curseur est
+éteint) : le spectre est alors **sommé sur les pixels d'un cadre en tirets
+autour du curseur**, deux pixels de part et d'autre au départ, au lieu du
+seul pixel dessous. **Glissez l'une des huit poignées du cadre** pour le
+redimensionner autour du curseur ; il se cale sur des pixels entiers. Le
+cadre suit le curseur ; décochez pour revenir au seul pixel.
 
 **E vs position / k vs position** — deux cases sur la ligne au-dessus de
 la carte (une à la fois). Elles tracent, **à droite et sous la carte**, le spectre passant par

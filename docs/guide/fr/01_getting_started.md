@@ -160,6 +160,10 @@ plus faible que ceux d'avant (moins de la moitié : arrêté en cours
 d'acquisition) sont laissés de côté ; la barre d'état et le panneau
 Information (`incomplete.note`) disent combien et pourquoi. Les pas faibles
 au milieu d'un balayage viennent de l'échantillon et ne sont jamais touchés.
+Un **balayage spatial (SPEM)** arrêté en cours ne garde que ses **lignes
+complètes** (ou ses colonnes complètes, pour un balayage selon y) : la ligne
+en cours de mesure à l'arrêt et les lignes vides qui suivent sont laissées
+de côté, si bien que chaque pixel de la carte est une mesure.
 
 ## 1.5 Types de données
 

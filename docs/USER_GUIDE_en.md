@@ -275,7 +275,11 @@ facility. The steps never measured (no counts, or no value of the scanned
 axis) and a last step clearly weaker than the ones before it (below half
 of them: stopped part-way through its sweeps) are left out; the status bar
 and the Information panel (`incomplete.note`) say how many and why. Weak
-steps in the middle of a scan are the sample and are never touched.
+steps in the middle of a scan are the sample and are never touched. A
+**spatial (SPEM) scan** stopped part-way keeps only its **complete rows**
+(or complete columns, for a scan along y): the line being measured when it
+stopped and the empty ones after it are left out, so every pixel on the map
+is a measurement.
 
 ## 1.5 Data kinds
 
@@ -669,11 +673,12 @@ another file side by side.
 - **Readout cursor** — right-click the image → *Readout cursor*. It reports
   the value under it and, on a cut, draws the **EDC** (right) and **MDC**
   (below) through that point. **EDC ±** / **MDC ±** integrate over a window,
-  shown as a shaded band on the image; the same two widths are under
-  right-click → **Integrate around the cursor...** (just below *Readout
-  cursor*, greyed while the cursor is off; not on a map's pictures). On a
-  spatial map it sums the spectrum around the cursor instead
-  ([§3.7](#37-spatially-resolved-scans-nano-arpes)). Type a position into
+  shown as a shaded band on the image. Or tick right-click → **Integrate
+  around the cursor** (just below *Readout cursor*, greyed while the cursor
+  is off; not on a map's pictures): the bands appear two points either way,
+  and **dragging a band's edge** widens or narrows it; untick for the single
+  line again. On a spatial map it sums the spectrum around the cursor
+  instead ([§3.7](#37-spatially-resolved-scans-nano-arpes)). Type a position into
   the **Cursor** row and press Enter to put it exactly there.
 - **The mouse never drags the data.** Zoom with the **wheel** (over an axis:
   that axis only). Zooming out stops at the whole picture, exactly as it
@@ -887,12 +892,13 @@ does; drag again for another one. A box you do not want goes with a
 **single click** anywhere on the picture, as on a desktop. On the map, drag the red readout cursor itself to move it; a drag
 anywhere else draws a box.
 
-**A spectrum summed around the cursor** — right-click the map →
-**Integrate around the cursor...** (greyed while the cursor is off) and set
-how far either way along x and y: the spectrum is then **summed over the
-pixels within that distance of the cursor** instead of the one pixel under
-it, a dashed box on the map shows which, and both follow the cursor.
-**Single point** goes back to the one pixel.
+**A spectrum summed around the cursor** — tick right-click the map →
+**Integrate around the cursor** (greyed while the cursor is off): the
+spectrum is then **summed over the pixels in a dashed box around the
+cursor**, two pixels either way to begin with, instead of the one pixel
+under it. **Drag any of the box's eight handles** to resize it about the
+cursor; it snaps to whole pixels. The box follows the cursor; untick for the
+one pixel again.
 
 **E vs position / k vs position** — two tick boxes on the row above the map
 (one at a time). They draw, **beside and under the map**, the spectrum through the

@@ -523,44 +523,51 @@ def test_a_line_cursor_does_not_squeeze_the_map(app, window):
         window.hide()
 
 
-def test_the_spectrum_is_summed_around_the_cursor(window):
-    scan = window.data.scan
+def test_the_spectrum_is_summed_around_the_cursor(window, app):
+    scan = window.data.scan                  # x, y steps are both 1
     spatial = window.spatial_view
     action = spatial.action_integrate
     menu = _menu_texts(spatial)
-    # just under the readout cursor in the menu
-    assert menu.index("Integrate around the cursor...") == menu.index("Readout cursor") + 1
-    assert action.isVisible() and action.isEnabled()
+    # just under the readout cursor in the menu, a tick-box
+    assert menu.index("Integrate around the cursor") == menu.index("Readout cursor") + 1
+    assert action.isVisible() and action.isEnabled() and action.isCheckable()
     window._on_cursor_moved(2, 3)                    # y index 2, x index 3
-    dialog = spatial.open_cursor_integration()
-    assert dialog is not None and len(dialog.boxes) == 2
-    # one pixel each way in x (step 1), none in y
-    dialog.set_widths(1.0, 0.0)
+    # ticked: a box two pixels either way around the cursor (clipped at
+    # the map's edges: 5 rows x 5 columns here)
+    action.setChecked(True)
+    assert window.cursor_window() == (2.0, 2.0)
+    np.testing.assert_allclose(window.cut_window.view.last_frame,
+                               scan.value4d[0:5, 1:6].sum(axis=(0, 1)))
+    assert "25 pixels" in window.cut_window.slice_label()
+    box = spatial.readout_box
+    assert box is not None and len(box.handles) == 8
+    np.testing.assert_allclose(box.size(), (5.0, 5.0))   # over whole pixels
+    # a handle dragged: the box resized about the cursor and snapped to the
+    # pixels whose centres it holds -- one either way in x, none in y
+    box.setSize((3.4, 1.2))
     assert window.cursor_window() == (1.0, 0.0)
-    expected = scan.value4d[2:3, 2:5].sum(axis=(0, 1))
-    np.testing.assert_allclose(window.cut_window.view.last_frame, expected)
-    assert "3 pixels" in window.cut_window.slice_label()
-    assert spatial.readout_box is not None and spatial.readout_box.isVisible()
-    # it follows the cursor
-    window._on_cursor_moved(1, 1)
+    np.testing.assert_allclose(box.size(), (3.0, 1.0))
     np.testing.assert_allclose(window.cut_window.view.last_frame,
-                               scan.value4d[1:2, 0:3].sum(axis=(0, 1)))
-    # both ways, clipped at the edges of the map
-    window.set_cursor_window(1.0, 1.0)
-    window._on_cursor_moved(0, 0)
+                               scan.value4d[2:3, 2:5].sum(axis=(0, 1)))
+    centre = box.pos() + box.size() / 2
+    np.testing.assert_allclose((centre[0], centre[1]), spatial.readout_position())
+    # it follows the cursor, clipped at the edges of the map
+    window.spatial_view.set_cursor_position(scan.x[0], scan.y[0])
+    app.processEvents()
     np.testing.assert_allclose(window.cut_window.view.last_frame,
-                               scan.value4d[0:2, 0:2].sum(axis=(0, 1)))
-    # back to the single pixel
-    dialog.single_point()
+                               scan.value4d[0:1, 0:2].sum(axis=(0, 1)))
+    centre = box.pos() + box.size() / 2
+    np.testing.assert_allclose((centre[0], centre[1]), (scan.x[0], scan.y[0]))
+    # unticked: the single pixel again, no box
+    action.setChecked(False)
     assert window.cursor_window() == (0.0, 0.0)
     np.testing.assert_allclose(window.cut_window.view.last_frame, scan.value4d[0, 0])
     assert spatial.readout_box is None
-    # greyed, and the window closed, while the cursor is off
+    # greyed while the cursor is off
     spatial.set_readout_cursor_visible(False)
-    assert not action.isEnabled() and spatial.integration_dialog is None
-    assert spatial.open_cursor_integration() is None
+    assert not action.isEnabled()
     spatial.set_readout_cursor_visible(True)
-    assert action.isEnabled()
+    assert action.isEnabled() and not action.isChecked()
 
 
 def test_a_box_sum_gives_way_to_the_cursor_window_too(window):
@@ -574,3 +581,31 @@ def test_a_box_sum_gives_way_to_the_cursor_window_too(window):
     np.testing.assert_allclose(
         window.cut_window.view.last_frame,
         scan.value4d[row:row + 1, max(col - 1, 0):col + 2].sum(axis=(0, 1)))
+
+
+@pytest.mark.parametrize("fill", [np.nan, 0.0])
+def test_an_untrimmed_stopped_scan_sums_only_what_was_measured(app, fill):
+    """A scan stopped part-way and opened untrimmed (the trim off, or a
+    pattern it does not recognise): sums over a region reaching the pixels
+    never measured are the sums of the measured ones, not NaN, and nothing
+    raises."""
+    axes, values = _cube()
+    values[3, 2:] = fill
+    values[4:] = fill
+    data = MemoryData("spem_4d", axes, values,
+                      {"x": "X (mm)", "y": "Y (mm)", "k": "k", "z": "E"},
+                      source_label="stopped")
+    window = W.SpatialScanWindow(data, "spem", "gray", False)
+    try:
+        window._on_cursor_moved(3, 2)
+        window.spatial_view.action_integrate.setChecked(True)     # 2 either way
+        expected = np.nansum(values[1:5, 0:5], axis=(0, 1))
+        np.testing.assert_allclose(window.cut_window.view.last_frame, expected)
+        assert np.isfinite(window.cut_window.view.last_frame).all()
+        # a pixel never measured, on its own: NaN (drawn blank), no error
+        window.spatial_view.action_integrate.setChecked(False)
+        window._on_cursor_moved(4, 4)
+        frame = window.cut_window.view.last_frame
+        assert np.isnan(frame).all() if np.isnan(fill) else (frame == 0).all()
+    finally:
+        window.close()

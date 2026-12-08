@@ -1692,9 +1692,10 @@ class SpatialScanWindow(ViewerWindow):
             self.selection_box = DragBox(
                 self.spatial_view, "Update the spectrum with this box",
                 parent=self)
-            # "Integrate around the cursor...": the spectrum summed over the
+            # "Integrate around the cursor": the spectrum summed over the
             # pixels within these distances of the cursor (0 = its pixel).
-            # The boxes live in the dialog the map's right-click menu opens.
+            # Hidden boxes holding the half-widths; set by ticking the
+            # map's right-click entry and dragging the box's handles.
             self.cursor_half = {}
             for slot, values in (("x", scan.x), ("y", scan.y)):
                 values = np.asarray(values, dtype=float)
@@ -1708,19 +1709,10 @@ class SpatialScanWindow(ViewerWindow):
                                 "axis's units; one step is one pixel.")
                 spin.valueChanged.connect(self._cursor_window_changed)
                 self.cursor_half[slot] = spin
-            import weakref
-            owner = weakref.ref(self)      # the view must not hold its window
-
-            def names():
-                window = owner()
-                labels = (window.data.scan.labels or {}) if window is not None else {}
-                return (labels.get("x") or "x", labels.get("y") or "y")
-            self.spatial_view.enable_cursor_integration(
-                ((lambda: names()[0], self.cursor_half["x"]),
-                 (lambda: names()[1], self.cursor_half["y"])),
-                "The spectrum is summed over the pixels within this distance "
-                "of the cursor (0 = the pixel under it); a dashed box on the "
-                "map shows them, and follows the cursor.")
+            # Right-click -> Integrate around the cursor: a box around the
+            # cursor whose handles are dragged to size it
+            self.spatial_view.enable_cursor_integration(True)
+            self.spatial_view.readoutWindowDragged.connect(self._cursor_window_dragged)
             strip = QWidget()
             row = QHBoxLayout(strip)
             row.setContentsMargins(0, 0, 0, 0)
@@ -1978,10 +1970,34 @@ class SpatialScanWindow(ViewerWindow):
     def set_cursor_window(self, x_half: float = None, y_half: float = None):
         """Sum the spectrum at the cursor over the pixels within ``x_half``
         and ``y_half`` of it (the scan's units; None keeps one)."""
+        changed = False
         for slot, value in (("x", x_half), ("y", y_half)):
-            if value is not None:
-                self.cursor_half[slot].setValue(float(value))
+            spin = self.cursor_half[slot]
+            if value is not None and abs(spin.value() - float(value)) > 1e-12:
+                spin.blockSignals(True)
+                spin.setValue(float(value))
+                spin.blockSignals(False)
+                changed = True
+        if changed:                       # one spectrum for both widths
+            self._cursor_window_changed()
         return self.cursor_window()
+
+    def _cursor_window_dragged(self, x_half, y_half):
+        """The box around the cursor resized on the map (or the menu entry
+        ticked or unticked): ``(x_half, y_half)`` in the picture's axes,
+        the box's -- which reaches half a pixel beyond the centres taken."""
+        if not getattr(self, "cursor_half", None):
+            return
+        if self.swap_xy:
+            x_half, y_half = y_half, x_half
+        values = []
+        for slot, half in (("x", x_half), ("y", y_half)):
+            # the pixels whose centres are inside the box, whole ones: the
+            # box then snaps to their edges
+            step = self.cursor_half[slot].singleStep()
+            values.append(float(np.floor(max(float(half), 0.0) / step + 1e-6)) * step)
+        self.set_cursor_window(*values)
+        self._draw_cursor_window()
 
     def _cursor_window_changed(self, *_):
         self._draw_cursor_window()
@@ -1999,6 +2015,7 @@ class SpatialScanWindow(ViewerWindow):
         steps = [self.cursor_half[s].singleStep() / 2 for s in ("x", "y")]
         box = (hx + steps[0], hy + steps[1]) if (hx or hy) else (0.0, 0.0)
         self.spatial_view.set_readout_box(*(box[::-1] if self.swap_xy else box))
+        self.spatial_view.set_integration_checked(bool(hx or hy))
 
     def _cursor_ranges(self):
         """The (y, x) index slices the cursor's window covers."""
@@ -2015,7 +2032,7 @@ class SpatialScanWindow(ViewerWindow):
 
     def _show_cursor_spectrum(self):
         """The spectrum at the cursor: its pixel's, or summed over the
-        cursor's window (Integrate around the cursor...)."""
+        cursor's window (Integrate around the cursor)."""
         if self.data.kind != "spem_4d":
             return None
         hx, hy = self.cursor_window()

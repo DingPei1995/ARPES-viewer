@@ -142,9 +142,10 @@ def test_the_focus_scan_opens_in_the_program(tmp_path, qapp):
         data.close()
 
 
-def test_a_focus_scan_stopped_half_way_opens_with_its_whole_grid(tmp_path, qapp):
-    """The rows never measured read NaN (or 0): the positions are filled
-    from the even steps of the measured ones, and the scan opens."""
+def test_a_focus_scan_stopped_half_way_opens_as_far_as_it_went(tmp_path, qapp):
+    """The rows never measured read NaN (or 0): they are left out at load;
+    read untrimmed, the positions are filled from the even steps of the
+    measured ones. Either way the scan opens."""
     from arpes_viewer.ui.viewers.widgets import NxsData
     from arpes_viewer.ui.viewers import windows
     path = str(tmp_path / "Focus_stopped.nxs")
@@ -159,6 +160,10 @@ def test_a_focus_scan_stopped_half_way_opens_with_its_whole_grid(tmp_path, qapp)
         data[4:] = np.nan
         sd["data_11"][...] = data
     with registry.load(path, "Focus_0001") as scan:
+        np.testing.assert_allclose(scan.x, pix)
+        np.testing.assert_allclose(scan.y, piy[:4])
+    with registry.load(path, "Focus_0001",
+                       registry.LoadOptions(trim_incomplete=False)) as scan:
         np.testing.assert_allclose(scan.x, pix)
         np.testing.assert_allclose(scan.y, piy)
     data = NxsData.acquire(path, "Focus_0001")

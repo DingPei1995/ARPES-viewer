@@ -31,12 +31,22 @@ hand and guesses the elements in a window of its own.
   map integrated over a box on the spectrum gives way to the full map when
   the spectrum's readout cursor moves; the right-click entries that did it
   (*Spectrum at the cursor again*, *Full map again*) are gone.
-- **Right-click → Integrate around the cursor...** (owner's request), just
-  under *Readout cursor*, greyed while the cursor is off: on a cut, the
-  half-widths the EDC and MDC are summed over (the EDC +/- and MDC +/-
-  boxes, kept in step); on a SPEM spatial map, the spectrum is summed over
-  the pixels within ±x and ±y of the cursor instead of the one pixel, with
-  a dashed box on the map that follows the cursor. Not on a map's pictures.
+- **Right-click → Integrate around the cursor** (owner's request), a
+  tick-box just under *Readout cursor*, greyed while the cursor is off, and
+  set by dragging rather than typing: ticked, a window two points (two
+  pixels) either way appears around the cursor. On a cut the EDC and MDC
+  are summed over it, the edges of the shaded bands dragged to widen or
+  narrow it; on a SPEM spatial map the spectrum is summed over the pixels
+  in a dashed box with eight handles, dragged to resize it about the cursor
+  and snapped to whole pixels. The window follows the cursor; unticked,
+  the single point again. Not on a map's pictures.
+- **A SPEM scan stopped part-way opens as far as it went** (owner's
+  request): only its complete rows (or columns, for a scan along y) are
+  kept -- the line being measured and the empty ones after it are left out
+  at load, as the empty steps of a map already were, and the status bar
+  says so. A spatial line loses only its empty steps. Read untrimmed, a sum
+  over a region reaching unmeasured (NaN) pixels is the sum of the measured
+  ones rather than NaN.
 - **The wheel zooms out no further than the whole picture** (owner's
   request): zoomed out all the way, a plot is exactly as it opened, and no
   blank shows beyond the data's edges -- before, it shrank to a speck that
