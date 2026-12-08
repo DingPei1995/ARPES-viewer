@@ -25,6 +25,18 @@ hand and guesses the elements in a window of its own.
   *Export* button -- it was not dropped, since the figure composer does not
   keep guide lines, the BZ overlay or EPS axes; *Remove the box* is gone:
   a single click on the picture dismisses a SPEM box, as on a desktop.
+- **SPEM: moving the cursor leaves a box's integration** (owner's
+  request). A spectrum summed over a box on the map gives way to the
+  spectrum at the cursor as soon as the cursor goes to another pixel, and a
+  map integrated over a box on the spectrum gives way to the full map when
+  the spectrum's readout cursor moves; the right-click entries that did it
+  (*Spectrum at the cursor again*, *Full map again*) are gone.
+- **Right-click → Integrate around the cursor...** (owner's request), just
+  under *Readout cursor*, greyed while the cursor is off: on a cut, the
+  half-widths the EDC and MDC are summed over (the EDC +/- and MDC +/-
+  boxes, kept in step); on a SPEM spatial map, the spectrum is summed over
+  the pixels within ±x and ±y of the cursor instead of the one pixel, with
+  a dashed box on the map that follows the cursor. Not on a map's pictures.
 - **The wheel zooms out no further than the whole picture** (owner's
   request): zoomed out all the way, a plot is exactly as it opened, and no
   blank shows beyond the data's edges -- before, it shrank to a speck that

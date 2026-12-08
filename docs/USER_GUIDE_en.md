@@ -669,8 +669,12 @@ another file side by side.
 - **Readout cursor** — right-click the image → *Readout cursor*. It reports
   the value under it and, on a cut, draws the **EDC** (right) and **MDC**
   (below) through that point. **EDC ±** / **MDC ±** integrate over a window,
-  shown as a shaded band on the image. Type a position into the **Cursor**
-  row and press Enter to put it exactly there.
+  shown as a shaded band on the image; the same two widths are under
+  right-click → **Integrate around the cursor...** (just below *Readout
+  cursor*, greyed while the cursor is off; not on a map's pictures). On a
+  spatial map it sums the spectrum around the cursor instead
+  ([§3.7](#37-spatially-resolved-scans-nano-arpes)). Type a position into
+  the **Cursor** row and press Enter to put it exactly there.
 - **The mouse never drags the data.** Zoom with the **wheel** (over an axis:
   that axis only). Zooming out stops at the whole picture, exactly as it
   opened, and never shows blank space beyond the data's edges, so the wheel
@@ -870,17 +874,25 @@ computed while you draw, so a large scan is read only when you ask:
 **right-click the picture** and choose
 
 - on the map, **Update the spectrum with this box**: the spectrum window
-  shows the spectra **summed over the box**. It stays the box's sum, even
-  when you move the cursor, until **Spectrum at the cursor
-  again** (same menu); then it follows the cursor again;
+  shows the spectra **summed over the box**. As soon as you move the map's
+  cursor to another pixel, the sum is let go and the spectrum follows the
+  cursor again;
 - on the spectrum, **Update the map with this box**: the map shows the
   intensity of the chosen **(k, E) window** across the sample — how a domain
-  or a flake edge is found. **Full map again** gives the full map back.
+  or a flake edge is found. Moving the spectrum's own readout cursor gives
+  the full map back.
 
 Once the integration is done the box disappears, as a desktop selection
 does; drag again for another one. A box you do not want goes with a
 **single click** anywhere on the picture, as on a desktop. On the map, drag the red readout cursor itself to move it; a drag
 anywhere else draws a box.
+
+**A spectrum summed around the cursor** — right-click the map →
+**Integrate around the cursor...** (greyed while the cursor is off) and set
+how far either way along x and y: the spectrum is then **summed over the
+pixels within that distance of the cursor** instead of the one pixel under
+it, a dashed box on the map shows which, and both follow the cursor.
+**Single point** goes back to the one pixel.
 
 **E vs position / k vs position** — two tick boxes on the row above the map
 (one at a time). They draw, **beside and under the map**, the spectrum through the

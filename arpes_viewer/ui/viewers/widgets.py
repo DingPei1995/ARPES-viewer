@@ -43,7 +43,7 @@ import warnings
 
 import numpy as np
 import pyqtgraph as pg
-from PyQt5.QtCore import Qt, QObject, QTimer, pyqtSignal
+from PyQt5.QtCore import Qt, QObject, QRectF, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter, QPen
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
                               QLabel, QSlider, QDoubleSpinBox, QCheckBox,
@@ -1342,6 +1342,14 @@ class _InteractiveImageBase(pg.ImageView):
         self.readout_vline = self.readout_hline = None
         self.readout_vband = self.readout_hband = None
         self._band_half = {}        # band -> half-width it was last given
+        #: the dashed box drawn around the cursor (set_readout_box) and its
+        #: half-widths, (x, y) in data units; (0, 0) = none
+        self.readout_box = None
+        self._box_half = (0.0, 0.0)
+        #: "Integrate around the cursor..." -- see enable_cursor_integration
+        self._integration_fields = None
+        self._integration_note = ""
+        self.integration_dialog = None
         self.selection_roi = None
         self._value_lookup = None   # callable(ix, iy) -> value, set by subclass
         self._smooth_on = False     # display interpolation + optional blur
@@ -1621,6 +1629,15 @@ class _InteractiveImageBase(pg.ImageView):
         self.action_readout = _menu_action(menu, "Readout cursor")
         self.action_readout.setCheckable(True)
         self.action_readout.toggled.connect(self.set_readout_cursor_visible)
+        # What the cursor reads, summed over a window around it (the EDC and
+        # MDC of a cut, the spectrum of a spatial map). Only on the views
+        # that ask for it (enable_cursor_integration); greyed while the
+        # cursor is off.
+        self.action_integrate = _menu_action(menu, "Integrate around the cursor...")
+        self.action_integrate.setVisible(False)
+        self.action_integrate.setEnabled(False)
+        self.action_integrate.triggered.connect(
+            lambda *_: self.open_cursor_integration())
 
         # Only advertised on panels where it means something (the spatial
         # overview); enable_popout_action() turns it on.
@@ -1987,9 +2004,17 @@ class _InteractiveImageBase(pg.ImageView):
             self.readout_vline = self.readout_hline = None
             self.readout_vband = self.readout_hband = None
             self._band_half = {}
+            if self.readout_box is not None:
+                self.plot.removeItem(self.readout_box)
+                self.readout_box = None
+            if self.integration_dialog is not None:
+                self.integration_dialog.close()
         if self.action_readout.isChecked() != visible:
             self.action_readout.setChecked(visible)
+        self.action_integrate.setEnabled(self.readout_cursor is not None)
         self.readoutToggled.emit(visible)
+        if self.readout_cursor is not None and any(self._box_half):
+            self.set_readout_box(*self._box_half)
 
     def _build_readout_cursor(self):
         if self._xarray is None:
@@ -2238,6 +2263,65 @@ class _InteractiveImageBase(pg.ImageView):
             half = self._band_half.get(band, 0.0)
             if half > 0:
                 band.setRegion((centre - half, centre + half))
+        if self.readout_box is not None:
+            hx, hy = self._box_half
+            self.readout_box.setRect(QRectF(x - hx, y - hy, 2 * hx, 2 * hy))
+
+    def set_readout_box(self, x_half_width: float, y_half_width: float):
+        """A dashed box of these half-widths (data units) around the cursor,
+        following it: the area a spatial map's spectrum is summed over.
+        Both 0 takes it away."""
+        self._box_half = (max(float(x_half_width or 0.0), 0.0),
+                          max(float(y_half_width or 0.0), 0.0))
+        if not any(self._box_half):
+            if self.readout_box is not None:
+                self.plot.removeItem(self.readout_box)
+                self.readout_box = None
+            return
+        if self.readout_cursor is None:
+            return                         # drawn when the cursor comes back
+        if self.readout_box is None:
+            box = QGraphicsRectItem()
+            pen = pg.mkPen(self._readout_colors[0], width=1.5, style=Qt.DashLine)
+            pen.setCosmetic(True)
+            box.setPen(pen)
+            box.setBrush(pg.mkBrush(*_rgba(self._readout_colors[0], BAND_ALPHA)))
+            box.setZValue(6)
+            self.plot.addItem(box, ignoreBounds=True)
+            self.readout_box = box
+        self._reposition_bands(*self.readout_position())
+
+    # -- "Integrate around the cursor..." ---------------------------------
+    def enable_cursor_integration(self, fields, note: str = ""):
+        """Offer "Integrate around the cursor..." in this picture's
+        right-click menu, under "Readout cursor" (greyed while the cursor is
+        off). ``fields`` are ``(label, spin)``: ``spin`` a QDoubleSpinBox
+        holding one half-width -- the owner's, shown or not, which it acts
+        on -- and ``label`` its name, a string or a callable giving one when
+        the dialog opens (the axis titles come with the data)."""
+        self._integration_fields = list(fields)
+        self._integration_note = note
+        self.action_integrate.setVisible(True)
+        self.action_integrate.setEnabled(self.readout_cursor is not None)
+
+    def open_cursor_integration(self):
+        """The half-widths of the window around the cursor, in a small
+        window of its own; None where the view offers none or the cursor is
+        off."""
+        if not self._integration_fields or self.readout_cursor is None:
+            return None
+        if self.integration_dialog is None:
+            self.integration_dialog = CursorIntegrationDialog(
+                self._integration_fields, self._integration_note, self)
+            self.integration_dialog.finished.connect(self._integration_closed)
+        self.integration_dialog.show()
+        self.integration_dialog.raise_()
+        return self.integration_dialog
+
+    def _integration_closed(self, *_):
+        dialog, self.integration_dialog = self.integration_dialog, None
+        if dialog is not None:
+            dialog.deleteLater()
 
     # -- rectangle selection ---------------------------------------------
     def enable_drag_select(self, on: bool = True):
@@ -4138,6 +4222,14 @@ class ImagePanel(QWidget):
         view.readoutMoved.connect(lambda *_: self._sync_cursor_row())
         self.set_axis_colors(*view._readout_colors)
         if self.curves is not None:
+            curves = self.curves
+            view.enable_cursor_integration(
+                ((lambda: f"EDC, along {view.x_label or 'x'}", curves.edc_width),
+                 (lambda: f"MDC, along {view.y_label or 'y'}", curves.mdc_width)),
+                "The EDC is summed over the columns within this distance of "
+                "the cursor, the MDC over the rows (0 = the line under it); "
+                "the shaded bands on the picture show them. The same as the "
+                "EDC +/- and MDC +/- boxes under the picture.")
             view.readoutToggled.connect(self._on_readout_toggled)
             view.readoutMoved.connect(self.curves.set_cursor)
             view.readoutMoved.connect(lambda *_: self._sync_readout_bands())
@@ -4518,6 +4610,79 @@ class ImagePanel(QWidget):
         self.view.set_selection_corners(*values)
         self.selectionApplied.emit()
 
+class CursorIntegrationDialog(QDialog):
+    """"Integrate around the cursor..." (a picture's right-click menu): the
+    half-widths of the window around the readout cursor that what it reads
+    is summed over -- a cut's EDC and MDC, a spatial map's spectrum. Each
+    box mirrors one of the owner's own (a QDoubleSpinBox), both ways, and
+    every change applies at once; 0 is the single point under the cursor.
+    Not modal: the cursor can be dragged while it is open."""
+
+    def __init__(self, fields, note: str = "", parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Integrate around the cursor")
+        self.setModal(False)
+        layout = QVBoxLayout(self)
+        if note:
+            text = QLabel(note)
+            text.setWordWrap(True)
+            layout.addWidget(text)
+        form = QFormLayout()
+        self.boxes = []
+        for label, model in fields:
+            box = QDoubleSpinBox()
+            box.setDecimals(model.decimals())
+            box.setRange(model.minimum(), model.maximum())
+            box.setSingleStep(model.singleStep())
+            box.setSuffix(model.suffix())
+            box.setValue(model.value())
+            box.setToolTip(model.toolTip())
+            box.valueChanged.connect(model.setValue)
+            mirror = (lambda value, box=box: self._mirror(box, value))
+            model.valueChanged.connect(mirror)
+            form.addRow((label() if callable(label) else str(label)) + "  ±", box)
+            self.boxes.append((box, model, mirror))
+        layout.addLayout(form)
+        row = QHBoxLayout()
+        single = QPushButton("Single point")
+        single.setToolTip("All back to 0: the point under the cursor only.")
+        single.clicked.connect(self.single_point)
+        row.addWidget(single)
+        row.addStretch(1)
+        close = QPushButton("Close")
+        close.setAutoDefault(False)
+        close.clicked.connect(self.accept)
+        row.addWidget(close)
+        layout.addLayout(row)
+
+    @staticmethod
+    def _mirror(box, value):
+        if abs(box.value() - value) > 1e-12:
+            box.blockSignals(True)
+            box.setValue(value)
+            box.blockSignals(False)
+
+    def set_widths(self, *values):
+        """Set the half-widths in order (as typing them does)."""
+        for (box, _, _), value in zip(self.boxes, values):
+            box.setValue(float(value))
+
+    def single_point(self):
+        self.set_widths(*([0.0] * len(self.boxes)))
+
+    def done(self, result):
+        # the owner's boxes outlive this window: let go of them
+        for box, model, mirror in self.boxes:
+            for signal, slot in ((box.valueChanged, model.setValue),
+                                 (model.valueChanged, mirror)):
+                try:
+                    signal.disconnect(slot)
+                except (TypeError, RuntimeError):
+                    pass
+        self.boxes = []
+        super().done(result)
+
+
 class DragBox(QObject):
     """The selection box of a picture whose integration goes to another
     picture (the two windows of a spatial scan).
@@ -4532,8 +4697,9 @@ class DragBox(QObject):
       :attr:`applied`, which is when the owner integrates. On a large
       spatial scan an integration reads a good part of the file, so it is
       run when asked for, not on every pixel the mouse crosses;
-    - *reset_text* (e.g. "Spectrum at the cursor again"): leave the
-      integration (:attr:`reset`); enabled while one is shown;
+    There is no menu entry to leave the integration: the owner leaves it
+    (:meth:`clear_result`, which emits :attr:`reset`) when the cursor that
+    drives the other picture is moved.
     """
 
     #: "update the other picture" was chosen, with a box on the picture
@@ -4543,7 +4709,7 @@ class DragBox(QObject):
     #: a box was drawn (the mouse released)
     drawn = pyqtSignal()
 
-    def __init__(self, view, apply_text: str, reset_text: str, parent=None):
+    def __init__(self, view, apply_text: str, parent=None):
         super().__init__(parent)
         self.view = view
         #: whether the owner is showing an integration made with this box;
@@ -4558,19 +4724,16 @@ class DragBox(QObject):
         self.action_apply.setToolTip(
             "Integrate over the box drawn on this picture and show the sum "
             "in the other one. Draw the box by dragging on the picture.")
-        self.action_reset = QAction(reset_text, menu)
         self._separator = QAction(menu)
         self._separator.setSeparator(True)
-        for action in (self.action_apply, self.action_reset, self._separator):
+        for action in (self.action_apply, self._separator):
             menu.insertAction(first, action)
         self.action_apply.triggered.connect(lambda *_: self.apply())
-        self.action_reset.triggered.connect(lambda *_: self.clear_result())
         menu.aboutToShow.connect(self._sync_menu)
         self._sync_menu()
 
     def _sync_menu(self):
         self.action_apply.setEnabled(self.view.selection_roi is not None)
-        self.action_reset.setEnabled(self.result_shown)
 
     def corners(self):
         """The box's ``(x0, y0, x1, y1)``, or None with no box drawn."""
@@ -4597,7 +4760,8 @@ class DragBox(QObject):
             self._sync_menu()
 
     def clear_result(self):
-        """Back to the plain view (:attr:`reset`)."""
+        """Back to the plain view (:attr:`reset`): the owner calls it when
+        the cursor is moved."""
         if not self.result_shown:
             return
         self.result_shown = False

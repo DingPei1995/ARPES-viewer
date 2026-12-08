@@ -27,7 +27,11 @@ côte une carte, ses coupes et un autre fichier.
   donne la valeur sous le curseur et, sur une coupe, trace l'**EDC** (à
   droite) et la **MDC** (en dessous) passant par ce point. **EDC ±** /
   **MDC ±** intègrent sur une fenêtre, affichée comme une bande ombrée sur
-  l'image. Saisissez une position dans la ligne **Cursor** et appuyez sur
+  l'image ; les deux mêmes largeurs sont dans clic droit → **Integrate
+  around the cursor...** (juste sous *Readout cursor*, grisé tant que le
+  curseur est éteint ; absent des images d'une carte). Sur une carte
+  spatiale, il somme plutôt le spectre autour du curseur
+  ([§3.7](#37-balayages-résolus-spatialement-nano-arpes)). Saisissez une position dans la ligne **Cursor** et appuyez sur
   Entrée pour l'y placer exactement.
 - **La souris ne fait jamais glisser les données.** Zoomez avec la
   **molette** (sur un axe : cet axe seul) ; le zoom arrière s'arrête à l'image
@@ -245,20 +249,26 @@ balayage n'est lu que lorsque vous le demandez : **clic droit sur l'image**,
 puis
 
 - sur la carte, **Update the spectrum with this box** : la fenêtre du
-  spectre montre les spectres **sommés sur le cadre**. Le spectre reste
-  cette somme, même si vous déplacez le curseur, jusqu'à
-  **Spectrum at the cursor again** (même menu) ; il suit alors de nouveau le
-  curseur ;
+  spectre montre les spectres **sommés sur le cadre**. Dès que vous
+  déplacez le curseur de la carte vers un autre pixel, la somme est lâchée
+  et le spectre suit de nouveau le curseur ;
 - sur le spectre, **Update the map with this box** : la carte montre
   l'intensité de la **fenêtre (k, E)** choisie sur l'échantillon — c'est
-  ainsi qu'on repère un domaine ou le bord d'un flocon. **Full map again**
-  redonne la carte complète.
+  ainsi qu'on repère un domaine ou le bord d'un flocon. Déplacer le curseur
+  de lecture du spectre lui-même redonne la carte complète.
 
 Une fois l'intégration faite, le cadre disparaît, comme une sélection sur
 le bureau ; faites glisser de nouveau pour un autre. Un cadre dont vous ne voulez pas
 disparaît d'un **simple clic** n'importe où sur l'image, comme sur le bureau.
 Sur la carte, faites glisser le curseur de lecture rouge lui-même pour le
 déplacer ; un glissé ailleurs trace un cadre.
+
+**Un spectre sommé autour du curseur** — clic droit sur la carte →
+**Integrate around the cursor...** (grisé tant que le curseur est éteint),
+et réglez la distance de part et d'autre en x et en y : le spectre est alors
+**sommé sur les pixels à cette distance du curseur** au lieu du seul pixel
+dessous ; un cadre en tirets sur la carte les montre, et tous deux suivent
+le curseur. **Single point** revient au seul pixel.
 
 **E vs position / k vs position** — deux cases sur la ligne au-dessus de
 la carte (une à la fois). Elles tracent, **à droite et sous la carte**, le spectre passant par

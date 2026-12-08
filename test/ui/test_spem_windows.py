@@ -78,22 +78,22 @@ def _menu_texts(view):
 def test_the_box_entries_in_the_right_click_menu(window):
     spatial, spectrum = window.spatial_view, window.cut_window.view
     assert "Update the spectrum with this box" in _menu_texts(spatial)
-    assert "Spectrum at the cursor again" in _menu_texts(spatial)
     assert "Update the map with this box" in _menu_texts(spectrum)
-    assert "Full map again" in _menu_texts(spectrum)
     for view in (spatial, spectrum):
         texts = _menu_texts(view)
-        # a click dismisses the box; Export is in Functions; axes are swapped
-        # in the Datasets box; the view's Reset does what View All did
-        for gone in ("Remove the box", "Export", "Swap X and Y", "View All"):
+        # a click dismisses the box; moving the cursor leaves an integration;
+        # Export is in Functions; axes are swapped in the Datasets box; the
+        # view's Reset does what View All did
+        for gone in ("Remove the box", "Spectrum at the cursor again",
+                     "Full map again", "Export", "Swap X and Y", "View All"):
             assert gone not in texts, texts
         assert not any("Selection" in t or "profile" in t.lower() or "Stack" in t
                        for t in texts), texts
-    # no box yet: nothing to apply, nothing to leave
+    # no box yet: nothing to apply
     box = window.selection_box
     box._sync_menu()
     assert not box.action_apply.isEnabled()
-    assert not box.action_reset.isEnabled()
+    assert not hasattr(box, "action_reset")
     # the old row of checkbox, corners and Refresh is gone
     assert not hasattr(window, "selection_bar")
     assert not window.spatial_panel.selection_row_enabled
@@ -115,16 +115,14 @@ def test_spatial_box_integrates_only_from_the_menu(window):
     assert window.spatial_view.selection_roi is None
     box._sync_menu()
     assert not box.action_apply.isEnabled()
-    # while the sum is shown, the cursor does not replace it
-    window._on_cursor_moved(0, 0)
+    assert box.result_shown
+    # the cursor reported on the pixel it is on is not a move: the sum stays
+    window._on_cursor_moved(*window._pixel)
     np.testing.assert_allclose(window.cut_window.view.last_frame, expected)
+    # moved, the sum is let go and the spectrum follows the cursor again
     window._on_cursor_moved(0, 1)
-    np.testing.assert_allclose(window.cut_window.view.last_frame, expected)
-    # back to the pixel under the cursor, and following it again
-    assert box.action_reset.isEnabled()
-    box.action_reset.trigger()
+    assert not box.result_shown
     np.testing.assert_allclose(window.cut_window.view.last_frame, scan.value4d[0, 1])
-    assert not box.action_reset.isEnabled()
     window._on_cursor_moved(2, 2)
     np.testing.assert_allclose(window.cut_window.view.last_frame, scan.value4d[2, 2])
 
@@ -140,7 +138,7 @@ def test_spectrum_box_integrates_the_map_from_the_menu(window):
     ie = np.nonzero((scan.z >= -0.4) & (scan.z <= -0.2))[0]
     expected = scan.value4d[:, :, ik][:, :, :, ie].sum(axis=(2, 3))
     np.testing.assert_allclose(window._spatial_map, expected)
-    # the box is gone, the integrated map stays; "Full map again" leaves it
+    # the box is gone, the integrated map stays
     assert window.cut_window.view.selection_roi is None
     np.testing.assert_allclose(window._spatial_map, expected)
     # a box drawn and removed unused changes nothing
@@ -148,7 +146,14 @@ def test_spectrum_box_integrates_the_map_from_the_menu(window):
     box.remove()
     assert window.cut_window.view.selection_roi is None
     np.testing.assert_allclose(window._spatial_map, expected)
-    box.action_reset.trigger()
+    # the spectrum's cursor switched on is not a move; moved, the full map
+    # comes back
+    cut = window.cut_window
+    cut.view.set_readout_cursor_visible(True)
+    np.testing.assert_allclose(window._spatial_map, expected)
+    ix, iy = cut.view.readout_indices()
+    cut.view.set_readout_index(ix=ix + 1)
+    assert not box.result_shown
     np.testing.assert_allclose(window._spatial_map, overview)
 
 
@@ -516,3 +521,56 @@ def test_a_line_cursor_does_not_squeeze_the_map(app, window):
     finally:
         screen.LIMIT_TO_SCREEN = saved
         window.hide()
+
+
+def test_the_spectrum_is_summed_around_the_cursor(window):
+    scan = window.data.scan
+    spatial = window.spatial_view
+    action = spatial.action_integrate
+    menu = _menu_texts(spatial)
+    # just under the readout cursor in the menu
+    assert menu.index("Integrate around the cursor...") == menu.index("Readout cursor") + 1
+    assert action.isVisible() and action.isEnabled()
+    window._on_cursor_moved(2, 3)                    # y index 2, x index 3
+    dialog = spatial.open_cursor_integration()
+    assert dialog is not None and len(dialog.boxes) == 2
+    # one pixel each way in x (step 1), none in y
+    dialog.set_widths(1.0, 0.0)
+    assert window.cursor_window() == (1.0, 0.0)
+    expected = scan.value4d[2:3, 2:5].sum(axis=(0, 1))
+    np.testing.assert_allclose(window.cut_window.view.last_frame, expected)
+    assert "3 pixels" in window.cut_window.slice_label()
+    assert spatial.readout_box is not None and spatial.readout_box.isVisible()
+    # it follows the cursor
+    window._on_cursor_moved(1, 1)
+    np.testing.assert_allclose(window.cut_window.view.last_frame,
+                               scan.value4d[1:2, 0:3].sum(axis=(0, 1)))
+    # both ways, clipped at the edges of the map
+    window.set_cursor_window(1.0, 1.0)
+    window._on_cursor_moved(0, 0)
+    np.testing.assert_allclose(window.cut_window.view.last_frame,
+                               scan.value4d[0:2, 0:2].sum(axis=(0, 1)))
+    # back to the single pixel
+    dialog.single_point()
+    assert window.cursor_window() == (0.0, 0.0)
+    np.testing.assert_allclose(window.cut_window.view.last_frame, scan.value4d[0, 0])
+    assert spatial.readout_box is None
+    # greyed, and the window closed, while the cursor is off
+    spatial.set_readout_cursor_visible(False)
+    assert not action.isEnabled() and spatial.integration_dialog is None
+    assert spatial.open_cursor_integration() is None
+    spatial.set_readout_cursor_visible(True)
+    assert action.isEnabled()
+
+
+def test_a_box_sum_gives_way_to_the_cursor_window_too(window):
+    scan = window.data.scan
+    box = window.selection_box
+    box.set_corners(1, 11, 3, 12)
+    assert box.result_shown
+    window.set_cursor_window(1.0, 0.0)               # a new window: the cursor's
+    assert not box.result_shown
+    row, col = window._pixel
+    np.testing.assert_allclose(
+        window.cut_window.view.last_frame,
+        scan.value4d[row:row + 1, max(col - 1, 0):col + 2].sum(axis=(0, 1)))
