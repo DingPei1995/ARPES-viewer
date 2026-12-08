@@ -29,6 +29,12 @@ côte une carte, ses coupes et un autre fichier.
   **MDC ±** intègrent sur une fenêtre, affichée comme une bande ombrée sur
   l'image. Saisissez une position dans la ligne **Cursor** et appuyez sur
   Entrée pour l'y placer exactement.
+- **La souris ne fait jamais glisser les données.** Zoomez avec la
+  **molette** (sur un axe : cet axe seul) ; **Reset** dans la ligne du haut
+  (ou *View all*) montre de nouveau tout. Un glissé déplace ce qui est
+  dessiné sur l'image — le curseur, une ligne de repère ou de bande — et, sur un
+  balayage spatial, trace le cadre d'intégration ([§3.7](#37-balayages-résolus-spatialement-nano-arpes)) ; ailleurs, il
+  ne fait rien.
 - **EDC → list** / **MDC → list** ajoutent la courbe affichée à la liste
   principale comme jeu de données à part entière (voir
   [§3.5](#35-courbes--edc-mdc-et-ajustement-de-courbes)).
@@ -227,29 +233,38 @@ E-k au curseur** dans la visionneuse de coupe — avec ses propres outils
 glisser, ou tapez une position dans la ligne **Cursor** sous la carte. Fermer
 l'une des fenêtres ferme les deux.
 
-**Selection box** — dans la ligne au-dessus de chaque image. Cochez-la,
-faites glisser le cadre (ou tapez ses coins **x0 y0 x1 y1**), puis appuyez
-sur **Refresh** (ou Entrée) ; rien n'est calculé avant, si bien qu'un gros
-balayage n'est lu que lorsque vous le demandez. Décocher le cadre le masque
-mais garde ses coins — recochez-le, il revient à la même place — et garde le
-**résultat** : l'intégration reste affichée jusqu'à **Reset** (à côté de
-Refresh).
+**Cadre d'intégration** — **faites glisser** la souris sur l'une ou
+l'autre image pour tracer un cadre, comme sur un bureau : un rectangle
+pointillé et transparent s'ouvre de l'endroit où vous appuyez jusqu'à celui
+où vous relâchez, et un nouveau glissé le remplace. Rien n'est calculé
+pendant le tracé, si bien qu'un gros
+balayage n'est lu que lorsque vous le demandez : **clic droit sur l'image**,
+puis
 
-- sur la carte, la fenêtre du spectre montre les spectres **sommés sur le
-  cadre**. Le spectre reste cette somme, cadre coché ou non, jusqu'à
-  **Reset** ; il suit alors de nouveau le curseur ;
-- sur le spectre, la carte montre l'intensité de la **fenêtre (k, E)**
-  choisie sur l'échantillon — c'est ainsi qu'on repère un domaine ou le bord
-  d'un flocon. **Reset** redonne la carte complète.
+- sur la carte, **Update the spectrum with this box** : la fenêtre du
+  spectre montre les spectres **sommés sur le cadre**. Le spectre reste
+  cette somme, même si vous déplacez le curseur, jusqu'à
+  **Spectrum at the cursor again** (même menu) ; il suit alors de nouveau le
+  curseur ;
+- sur le spectre, **Update the map with this box** : la carte montre
+  l'intensité de la **fenêtre (k, E)** choisie sur l'échantillon — c'est
+  ainsi qu'on repère un domaine ou le bord d'un flocon. **Full map again**
+  redonne la carte complète.
 
-**E vs position / k vs position** — deux cases sur la ligne sous la
-Selection box (une à la fois). Elles tracent, **à droite et sous la carte**, le spectre passant par
+Une fois l'intégration faite, le cadre disparaît, comme une sélection sur
+le bureau ; faites glisser de nouveau pour un autre. **Remove the box**
+(même menu) retire un cadre dont vous ne voulez pas.
+Sur la carte, faites glisser le curseur de lecture rouge lui-même pour le
+déplacer ; un glissé ailleurs trace un cadre.
+
+**E vs position / k vs position** — deux cases sur la ligne au-dessus de
+la carte (une à la fois). Elles tracent, **à droite et sous la carte**, le spectre passant par
 le curseur en fonction de chaque axe spatial : l'énergie (ou k) en fonction de
 la position, sur les mêmes axes que la carte. Deux **lignes pointillées**
 apparaissent sur le spectre : la bande de k (pour E vs position) ou d'énergie
 (pour k vs position) sur laquelle l'image est intégrée. Faites glisser les
-lignes (la bande ombrée entre elles ne prend pas la souris : un cadre de
-sélection dessous reste déplaçable), ou tapez **from / to** dans les cases
+lignes (la bande ombrée entre elles ne prend pas la souris : un cadre peut
+toujours y être tracé), ou tapez **from / to** dans les cases
 **Band** au-dessus du spectre. La fenêtre s'agrandit pour faire place aux
 images à droite et sous la carte, qui garde ainsi sa taille, et se réduit
 quand elles disparaissent.

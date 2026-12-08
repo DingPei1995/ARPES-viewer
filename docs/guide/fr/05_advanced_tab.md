@@ -37,8 +37,8 @@ compris le creux entre deux bandes — à lire donc à côté des données, les
 nombres venant d'un ajustement.
 
 - **Source** et **Result** sont affichés côte à côte, sur la même échelle,
-  pour voir quand un réglage a « mangé » la bande. Ils se déplacent et
-  zooment ensemble.
+  pour voir quand un réglage a « mangé » la bande. Ils zooment
+  ensemble.
 - **Lisser d'abord.** Les fenêtres de dérivée seconde et de courbure
   s'ouvrent avec un conseil : toutes deux amplifient le bruit, et marchent
   donc mieux sur des données déjà lissées — lancez **Smooth...**,
