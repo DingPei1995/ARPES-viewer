@@ -243,9 +243,15 @@ the only choice when only this cut was measured.
 
 A wide scan of the core levels is listed as a cut too. Select it and press
 tool panel → Basic → **Core-level check...** to find out what its peaks are.
-Nothing is asked: E_F is fitted on the Fermi edge (hν − W when the window
-does not hold it; the line above the plot says which), and the window shows
-the **raw angle-integrated EDC** on a binding-energy axis. No peak is
+First the **Fermi level** is asked for: the dialog opens with E_F fitted on
+the Fermi edge (hν − W when the window does not hold it). Change the photon
+energy, the work function or E_F if they are wrong (the green line can be
+dragged); a hν − E_F far from 4–5 eV means the photon energy is off. Press
+**Continue**, and the window shows the **raw angle-integrated EDC** on a
+binding-energy axis.
+
+![Energy reference](../../images/core_level_reference.png)
+ No peak is
 searched for or named automatically -- you mark them, and a second window
 beside it guesses what they are.
 
@@ -253,7 +259,8 @@ beside it guesses what they are.
 
 **Marking peaks.** With **Click to add peak** on (as it opens), a click on
 the plot marks a peak; its position is refined by a local fit. Each peak is
-a vertical line with its number and guess: **drag** it to move the peak
+a line from the bottom of the plot up to the spectrum, with its number and
+guess above it: **drag** it to move the peak
 (where you drop it is where it stays). **Remove selected** drops the peaks
 selected in the table under the plot, **Clear** drops them all. **Log
 counts** shows weak lines next to a strong one. **Energy reference...**

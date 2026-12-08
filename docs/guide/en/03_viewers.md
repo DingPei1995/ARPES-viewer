@@ -27,7 +27,9 @@ another file side by side.
   shown as a shaded band on the image. Type a position into the **Cursor**
   row and press Enter to put it exactly there.
 - **The mouse never drags the data.** Zoom with the **wheel** (over an axis:
-  that axis only); **Reset** in the top row shows all of it again. A drag moves what is drawn on the picture — the cursor, a guide or
+  that axis only). Zooming out stops at the whole picture, exactly as it
+  opened, and never shows blank space beyond the data's edges, so the wheel
+  alone always gets back; **Reset** in the top row does it at once. A drag moves what is drawn on the picture — the cursor, a guide or
   band line — and on a spatial scan draws the integration box ([§3.7](#37-spatially-resolved-scans-nano-arpes)); elsewhere it does
   nothing.
 - **EDC → list** / **MDC → list** put the curve on screen in the main list as

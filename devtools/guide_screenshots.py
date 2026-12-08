@@ -805,7 +805,13 @@ class Shots:
                           source_label="NbSCl_wide",
                           source_info={"photon_energy_eV": hv,
                                        "work_function_eV": w})
-        window = UC.start(data, "NbSCl_wide", self.av.win)
+        energy, intensity, label = UC.cut_edc(data)
+        dialog = UC.EnergyReferenceDialog(energy, intensity, label,
+                                          data.scan.info, self.av.win)
+        shot(dialog, "core_level_reference", (560, 620))
+        window = UC.start(data, "NbSCl_wide", self.av.win,
+                          reference_dialog=dialog)
+        dialog.close()
         window.resize(760, 640)
         window.show()
         pump()

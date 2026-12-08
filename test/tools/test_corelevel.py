@@ -374,11 +374,23 @@ def _cut_data():
                                    "work_function_eV": W})
 
 
-def test_the_window_opens_without_asking_and_shows_the_raw_edc(app):
+def test_the_fermi_level_is_asked_then_the_raw_edc_is_shown(app):
     from arpes_viewer.ui.panels import corelevel as UC
 
     data = _cut_data()
-    window = UC.start(data, "NbSCl")            # no dialog on the way
+    energy, intensity, label = UC.cut_edc(data)
+    # the dialog asked on opening comes with E_F fitted on the edge ...
+    dialog = UC.EnergyReferenceDialog(energy, intensity, label, data.scan.info)
+    assert dialog.scale() == "kinetic" and dialog.estimate.found
+    assert abs(dialog.ef_box.value() - (HV - W)) < 0.02
+    # ... and what is set there is what the window uses
+    dialog.ef_box.setValue(HV - W - 0.5)
+    window = UC.start(data, "NbSCl", reference_dialog=dialog)
+    assert window.reference.fermi_level == pytest.approx(HV - W - 0.5)
+    assert "as checked on opening" in window.hint.text()
+    window.close()
+
+    window = UC.start(data, "NbSCl", ask=False)    # scripts: no question
     assert abs(window.reference.fermi_level - (HV - W)) < 0.02
     assert "Fermi edge fitted" in window.hint.text()
     energy, intensity, _ = UC.cut_edc(data)
@@ -421,8 +433,20 @@ def test_peaks_are_clicked_in_dragged_and_removed(app):
     window.move_peak(1, 205.0)
     assert window.guess.peaks[1].partner == 0   # the 3d doublet whole
 
+    # each line runs from the bottom of the plot up to the spectrum only
+    window.show()
+    app.processEvents()
+    lo, hi = window.plot.getPlotItem().vb.viewRange()[1]
+    tall, short = window._lines[0], window._lines[1]
+    assert tall.span[1] < 1.0 and 0 < short.span[1] < tall.span[1]
+    assert tall.span[1] == pytest.approx(
+        (window._y(np.array([np.interp(tall.value(), np.sort(window.binding()),
+                                       window.intensity[np.argsort(window.binding())])]))[0]
+         - lo) / (hi - lo), abs=1e-6)
+
     window.log_scale.setChecked(True)
     assert np.nanmax(window.curve.getData()[1]) < 7
+    assert 0 < window._lines[0].span[1] < 1.0
     window.log_scale.setChecked(False)
 
     window.table.selectRow(1)
@@ -436,7 +460,7 @@ def test_peaks_are_clicked_in_dragged_and_removed(app):
 def test_the_element_window_tells_sample_from_contamination(app):
     from arpes_viewer.ui.panels import corelevel as UC
 
-    window = UC.start(_cut_data(), "NbSCl")
+    window = UC.start(_cut_data(), "NbSCl", ask=False)
     for energy in (202.3, 205.0, 162.5, 163.6, 284.8):
         window.add_peak(energy)
     elements = window.elements
