@@ -183,12 +183,13 @@ def qapp():
     return QApplication.instance() or QApplication([])
 
 
-def test_a_photon_energy_scan_has_the_sample_position(tmp_path):
-    path = str(tmp_path / "phd.nxs")
+def _phd_file(path, lens_mode=None):
     with h5py.File(path, "w") as f:
         for k, hv in enumerate((100.0, 100.1), start=1):
             g = f.create_group(f"Phd_{k:04d}")
-            g.create_group("ANTARES/MBSAcquisition_1")
+            group = g.create_group("ANTARES/MBSAcquisition_1")
+            if lens_mode:
+                group["lens_mode"] = lens_mode
             g["ANTARES/i12-m-cx1-ex-pi/x"] = 42.0
             g["ANTARES/i12-m-c04-op-mono1/energy"] = hv
             mbs = g.create_group("MBS_0_0")
@@ -197,6 +198,80 @@ def test_a_photon_energy_scan_has_the_sample_position(tmp_path):
                                     "Xscale_Mult_1", "Xscale_Max_1"), (90.0, 0.1, 90.5, -2.0, 1.0, 2.0)):
                 mbs[name] = value
             mbs["hv"] = hv
+
+
+def test_a_photon_energy_scan_has_the_sample_position(tmp_path):
+    path = str(tmp_path / "phd.nxs")
+    _phd_file(path)
     [row] = registry.list_entries(path)
     with registry.load(path, row["entry"]) as scan:
         assert scan.kind == "kz_map" and scan.fourd_info["fine_x"] == 42.0
+        assert scan.labels["k"] == "Angle along slit (\u00b0)"
+
+
+def test_a_photon_energy_scan_in_the_spatial_lens_mode(tmp_path):
+    path = str(tmp_path / "phd_spat.nxs")
+    _phd_file(path, "L4MSpat5")
+    [row] = registry.list_entries(path)
+    with registry.load(path, row["entry"]) as scan:
+        assert scan.kind == "kz_map" and scan.labels["k"] == "Position along slit (mm)"
+        assert registry.k_conversion_problem(scan)
+
+
+# -- the spatial lens mode (L4MSpat5): the slit axis is a position, not an angle
+
+def _lens_entry(f, deflx, **fields):
+    """A Map (several DeflX) or a Cut (one DeflX), with these fields in
+    ANTARES/MBSAcquisition_1 (lens_mode, slit_axis, xscale_name)."""
+    g = _map_entry(f)
+    sd = g["scan_data"]
+    del sd["actuator_1_1"]
+    sd["actuator_1_1"] = np.asarray(deflx, dtype=float)
+    sd["actuator_1_1"].attrs["long_name"] = "i12-m-cx1/ex/mbs/deflx"
+    for key in ("data_04", "data_05", "data_06", "data_07", "data_08", "data_09"):
+        value = float(sd[key][0])
+        del sd[key]
+        sd[key] = np.full(len(deflx), value)
+    del sd["data_11"]
+    sd["data_11"] = np.ones((len(deflx), 31, 12))
+    mbs = g["ANTARES/MBSAcquisition_1"]
+    for key, value in fields.items():
+        if key in mbs:
+            del mbs[key]
+        mbs[key] = value
+    return g
+
+
+@pytest.mark.parametrize("fields", [
+    {"lens_mode": "L4MSpat5", "slit_axis": "Position along slit (mm)", "xscale_name": "Y Position(mm)"},
+    {"lens_mode": "L4MSpat5", "xscale_name": "Y Position(mm)"},
+    {"lens_mode": "L4MSpat5"},                       # an older file: the lens mode alone
+])
+@pytest.mark.parametrize("deflx", [[-1.0, 0.0, 1.0], [0.0]])
+def test_a_spatial_lens_mode_has_a_position_along_the_slit(tmp_path, fields, deflx):
+    path = str(tmp_path / "spat.nxs")
+    with h5py.File(path, "w") as f:
+        _lens_entry(f, deflx, **fields)
+    with registry.load(path, "MapCut_0001") as scan:
+        slot = "k" if scan.kind == "map" else "x"
+        assert scan.kind == ("map" if len(deflx) > 1 else "cut")
+        assert scan.labels[slot] == "Position along slit (mm)"
+        assert scan.info["SlitAxis"] == "Position along slit (mm)"
+        if scan.kind == "map":
+            assert scan.labels["x"].startswith("Angle, deflector")   # DeflX stays an angle
+        problem = registry.k_conversion_problem(scan)
+        assert problem and "spatial lens mode" in problem
+
+
+@pytest.mark.parametrize("fields", [
+    {"lens_mode": "L4Ang0d8"},
+    {"lens_mode": "L4Ang0d8", "slit_axis": "Angle (deg)", "xscale_name": "Y Angle(Degrees)"},
+])
+def test_an_angle_lens_mode_reads_as_before(tmp_path, fields):
+    path = str(tmp_path / "ang.nxs")
+    with h5py.File(path, "w") as f:
+        _lens_entry(f, [-1.0, 0.0, 1.0], **fields)
+    with registry.load(path, "MapCut_0001") as scan:
+        assert scan.labels["k"] == "Angle along slit (°)"
+        assert "SlitAxis" not in scan.info
+        assert registry.k_conversion_problem(scan) is None

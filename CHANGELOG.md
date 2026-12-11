@@ -81,6 +81,19 @@ hand and guesses the elements in a window of its own.
   - for agents: `L.guess_elements` and `L.fit_core_levels`
     (`tools.spectra.corelevel.guess_elements` and `fit_multiplet`).
 - The user guides (§2, §3, §4, §8) say so.
+- **ANTARES: the spatial lens mode** (2026-12-11, owner's request). In the
+  MBS analyser's spatial lens mode `L4MSpat5`, the detector axis along the
+  slit is a position on the sample in mm (A1Soft's lens table:
+  `Position(mm)`, +-2.5 mm), not an emission angle; it was labelled
+  *Angle along slit* for every file, and a k conversion would have taken
+  millimetres for degrees. The ANTARES reader now reads
+  `ANTARES/MBSAcquisition_1/slit_axis` and `xscale_name` (written by ANTARES
+  Python Control since 2026-12-11), else the lens mode (a name with "spat"):
+  in a spatial mode that axis is *Position along slit (mm)* (Cut, Map, SPEM,
+  photon-energy scans; DeflX stays an angle), the info table has `SlitAxis`,
+  and the k conversion is refused with the reason (`scan.no_angle_axis`).
+  Angle-mode files, COOX's included, read as before
+  (`antares.slit_axis`).
 
 ## 1.4.1 — 2026-12-08
 
