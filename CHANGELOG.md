@@ -94,6 +94,20 @@ hand and guesses the elements in a window of its own.
   and the k conversion is refused with the reason (`scan.no_angle_axis`).
   Angle-mode files, COOX's included, read as before
   (`antares.slit_axis`).
+- **ANTARES: scans of the beamline optics** (2026-12-11, owner's request).
+  ANTARES Python Control's *Beamline scan* (staff) scans any motor of the
+  beamline optics (M1, slits, monochromator, Wolter mirrors, pinhole...)
+  against any detectors (the MCP, the photodiodes, any Tango attribute), each
+  a `data_NN` named by its Tango attribute. Their axes and sensors are now
+  titled as the beamline names them -- *Grating Rx (UU)*, *Diode CX0*, *MCP
+  (CX0)* -- instead of the last part of the Tango path
+  (`antares.ANTARES_DEVICE_NAMES`), and in the file list each sensor of a
+  two-motor scan of sensors is a row titled by its sensor (*Diode C05
+  against M1 (A+B+C)*), not three rows with the file's one title. Both only
+  in the files of ANTARES Python Control (their `creator` attribute): COOX's
+  files read exactly as before -- checked on every ANTARES file of the test
+  suite, read by the version before and after (same rows, kinds, labels,
+  shapes and data; only the spatial-lens-mode files differ, as intended).
 
 ## 1.4.1 — 2026-12-08
 

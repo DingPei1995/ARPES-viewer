@@ -275,3 +275,77 @@ def test_an_angle_lens_mode_reads_as_before(tmp_path, fields):
         assert scan.labels["k"] == "Angle along slit (°)"
         assert "SlitAxis" not in scan.info
         assert registry.k_conversion_problem(scan) is None
+
+
+# -- the Beamline scan of ANTARES Python Control (staff, 2026-12-11): any motor
+#    of the beamline optics x any detectors, each detector a data_NN named by
+#    its Tango attribute
+
+DETECTORS = {"data_01": "i12-m-cx0/dt/vg.1-lima/image", "data_02": "i12-m-c08/dt/dtc_diode.1/value",
+             "data_03": "i12-m-cx0/dt/dtc_diode.1/value"}
+
+
+def _beamline_scan(path, two_d=False, coox=False):
+    """As ANTARES Python Control writes it; ``coox``: the same layout without
+    its ``creator`` attribute, as COOX's files have it."""
+    with h5py.File(path, "w") as f:
+        if not coox:
+            f.attrs["creator"] = "ANTARES Python Control (acquisition/nexus_file.py)"
+        g = f.create_group("BeamlineScan_0001")
+        g["title"] = "Beamline scan (staff) (ANTARES Python Control)"
+        g.create_group("ANTARES")
+        sd = g.create_group("scan_data")
+        if two_d:                                  # X slow = Grating Rx (2), Y fast = M1 (3)
+            sd["actuator_1_1"] = np.array([0.0, 1.0, 2.0])
+            sd["actuator_1_1"].attrs.update({"long_name": "i12-m-c02/op/mir1-mt_rz.1/position", "units": "UU"})
+            sd["actuator_2_1"] = np.array([0.0, 1.0])
+            sd["actuator_2_1"].attrs.update({"long_name": "i12-m-c04/op/mono1-mt_rx.1/position"})
+            for key, name in DETECTORS.items():
+                sd[key] = np.arange(6, dtype=float).reshape(2, 3)
+                sd[key].attrs.update({"long_name": name, "recorded": "every point"})
+        else:
+            sd["actuator_1_1"] = np.array([0.0, 1.0, 2.0])
+            sd["actuator_1_1"].attrs.update({"long_name": "i12-m-c08/op/wolt-mt_tz.1/position", "units": "UU"})
+            for key, name in DETECTORS.items():
+                sd[key] = np.array([1.0, 3.0, 2.0])
+                sd[key].attrs.update({"long_name": name, "recorded": "every point"})
+
+
+def test_a_beamline_scan_names_its_motor_and_detectors(tmp_path):
+    path = str(tmp_path / "bl1.nxs")
+    _beamline_scan(path)
+    [row] = registry.list_entries(path)
+    with registry.load(path, row["entry"]) as scan:
+        assert scan.kind == "mdc"
+        assert scan.labels["x"] == "M3Z (UU)"
+        assert scan.info["curve.channels"].split("|") == ["MCP (CX0)", "Diode C05", "Diode CX0"]
+
+
+def test_a_2d_beamline_scan_has_one_image_per_detector(tmp_path):
+    path = str(tmp_path / "bl2.nxs")
+    _beamline_scan(path, two_d=True)
+    rows = registry.list_entries(path)
+    titles = sorted(row["title"] for row in rows)
+    assert [t.split(" against ")[0] for t in titles] == ["Diode C05", "Diode CX0", "MCP (CX0)"], titles
+    with registry.load(path, rows[0]["entry"]) as scan:
+        assert scan.kind == "cut"
+        assert {scan.labels["x"], scan.labels["y"]} == {"M1 (A+B+C) (UU)", "Grating Rx"}
+        assert registry.k_conversion_problem(scan)
+
+
+def test_coox_files_keep_their_names_and_titles(tmp_path):
+    """The beamline's names (Grating Rx, Diode CX0...) and the rows titled by
+    sensor are for ANTARES Python Control's files only: a file without its
+    creator attribute (COOX) reads exactly as before."""
+    one, two = str(tmp_path / "coox1.nxs"), str(tmp_path / "coox2.nxs")
+    _beamline_scan(one, coox=True)
+    _beamline_scan(two, two_d=True, coox=True)
+    [row] = registry.list_entries(one)
+    with registry.load(one, row["entry"]) as scan:
+        assert scan.labels["x"] == "wolt-mt_tz.1 (UU)"
+        assert scan.info["curve.channels"].split("|") == ["vg.1-lima", "dtc_diode.1", "dtc_diode.1"] or \
+            "Diode" not in scan.info["curve.channels"]
+    rows = registry.list_entries(two)
+    assert {row["title"] for row in rows} == {"Beamline scan (staff) (ANTARES Python Control)"}
+    with registry.load(two, rows[0]["entry"]) as scan:
+        assert "M1 (A+B+C)" not in scan.labels["x"] + scan.labels["y"]
