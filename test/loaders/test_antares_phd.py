@@ -17,15 +17,18 @@ N_ANGLE, N_ENERGY = 40, 61
 E_STEP = 0.01
 
 
-def _frame(hv, e_min):
-    """A Fermi edge at E_kin = hv - W across every angle, stored the way the
-    file stores it: (energy, angle), the transpose of how it is read."""
+def _frame(hv, e_min, at=None):
+    """A Fermi edge at E_kin = hv - W (or ``at``) across every angle, stored
+    the way the file stores it: (energy, angle), the transpose of how it is
+    read."""
     energy = e_min + E_STEP * np.arange(N_ENERGY)
-    edge = 1.0 / (1.0 + np.exp((energy - (hv - WORK_FUNCTION)) / 0.02))
+    at = hv - WORK_FUNCTION if at is None else at
+    edge = 1.0 / (1.0 + np.exp((energy - at) / 0.02))
     return (1000 * edge[:, None] * np.ones(N_ANGLE)[None, :]).astype(np.int32)
 
 
-def _write_phd(path, photon_energies, window=lambda hv: hv - WORK_FUNCTION - 0.4):
+def _write_phd(path, photon_energies, window=lambda hv: hv - WORK_FUNCTION - 0.4,
+               edge=None, fermi=None, shift=None):
     with h5py.File(path, "w") as f:
         first = f.create_group("Phd_0001")
         first["title"] = "NbSCl"
@@ -38,7 +41,11 @@ def _write_phd(path, photon_energies, window=lambda hv: hv - WORK_FUNCTION - 0.4
             entry.create_group("User")["name"] = "someone"
             mbs = entry.create_group(f"MBS_0_{index}")
             e_min = window(hv)
-            mbs["Image32_1"] = _frame(hv, e_min)
+            mbs["Image32_1"] = _frame(hv, e_min, edge(hv) if edge else None)
+            if fermi is not None:
+                mbs["Fermi_level_KE"] = [fermi(hv)]
+            if shift is not None:
+                mbs["Energy_shift_eV"] = [shift(hv)]
             mbs["Escale_Min_1"] = [e_min]
             mbs["Escale_Mult_1"] = [E_STEP]
             mbs["Escale_Max_1"] = [e_min + E_STEP * (N_ENERGY - 1)]
@@ -131,3 +138,42 @@ def test_a_binding_energy_axis_is_left_as_it_is(tmp_path):
     np.testing.assert_allclose(scan.z[0], -0.4)
     assert scan.labels["z"] == "Energy (eV)"
     assert "work_function_eV" not in scan.info
+
+
+# ---- Python Control from 2026-12-16: the window follows hv; Fermi_level_KE -----
+def _true_edge(hv):
+    """A monochromator a little off: the real Fermi edge is not at hv - W."""
+    return hv - WORK_FUNCTION + 0.05 * (hv - 60.0)
+
+
+def test_frames_with_the_measured_fermi_level_are_referred_to_it(tmp_path):
+    hvs = [60.0, 62.0, 64.0, 66.0]
+    path = _write_phd(tmp_path / "calibrated.nxs", hvs,
+                      window=lambda hv: _true_edge(hv) - 0.4, edge=_true_edge,
+                      fermi=_true_edge,
+                      shift=lambda hv: _true_edge(hv) - _true_edge(60.0))
+    scan = load_soleil_nxs(path, "Phd_*")
+    assert "measured Fermi level" in scan.info["antares.energy_reference"]
+    assert "antares.energy_resampled" not in scan.info       # one window
+    np.testing.assert_allclose(_edge_position(scan), 0.0, atol=2e-3)
+    np.testing.assert_allclose(scan.info["work_function_eV"],
+                               np.mean([hv - _true_edge(hv) for hv in hvs]))
+
+
+def test_without_the_fermi_level_the_assumed_work_function_is_kept(tmp_path):
+    """A window moved by hv - hv initial (no calibration): Energy_shift_eV
+    alone changes nothing; read as the files before it."""
+    path = _write_phd(tmp_path / "follow.nxs", [60.0, 62.0, 64.0],
+                      shift=lambda hv: hv - 60.0)
+    scan = load_soleil_nxs(path, "Phd_*")
+    assert scan.info["work_function_eV"] == WORK_FUNCTION
+    assert "assumed work function" in scan.info["antares.energy_reference"]
+    np.testing.assert_allclose(_edge_position(scan), 0.0, atol=2e-3)
+
+
+def test_a_fermi_level_on_some_frames_only_is_not_used(tmp_path):
+    path = _write_phd(tmp_path / "partial.nxs", [60.0, 62.0],
+                      fermi=lambda hv: hv - WORK_FUNCTION if hv == 60.0 else float("nan"))
+    scan = load_soleil_nxs(path, "Phd_*")
+    assert scan.info["work_function_eV"] == WORK_FUNCTION
+    assert "antares.fermi_level_ke" not in scan.info

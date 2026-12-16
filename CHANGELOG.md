@@ -18,6 +18,16 @@ The pictures' right-click menu keeps only what is used there, axes are
 swapped as a dataset operation, and the core-level check takes its peaks by
 hand and guesses the elements in a window of its own.
 
+- **ANTARES photon-energy scans: the measured Fermi level** (2026-12-16).
+  ANTARES Python Control now moves the energy window with hv and, with a
+  gold Fermi-edge calibration, records each frame's Fermi edge
+  (``Fermi_level_KE``; also ``Energy_shift_eV``). When every frame has it,
+  the frames are referred to it instead of to the assumed 4.5 eV work
+  function (a monochromator a little off no longer tilts the bands across
+  hv), and the work function handed to the k_z conversion is the mean
+  measured hv - E_F. Files without it, all the older ones, are read exactly
+  as before. Tests: ``test/loaders/test_antares_phd.py``.
+
 - **The right-click menu** (owner's request) holds the readout cursor and
   the pop-out only. *View all* is gone (no drag moves the data any more);
   *Export* moved to each viewer's **Functions → Export** (Data, Image, Axes
