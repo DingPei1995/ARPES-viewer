@@ -283,6 +283,9 @@ title bar.
   - [Figures, export and the experiment log](arpes_viewer/tools/output/README.md);
   - [For developers](docs/DEVELOPER.md) -- the layout of the code, and the
     tests (`python -m pytest`).
+- **Extending the program** (in Chinese): [adding your own lab's loader
+  (Scienta, MBS, any format) and customising the tool panel](docs/EXTENDING_zh.md),
+  with copy-ready templates in [`docs/extending/templates/`](docs/extending/templates/).
 
 ---
 

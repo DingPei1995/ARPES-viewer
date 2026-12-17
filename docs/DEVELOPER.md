@@ -2,6 +2,8 @@
 
 Where everything is and how it is tested. The technical references sit beside the code: [loader](../arpes_viewer/loader/README.md) · [ui](../arpes_viewer/ui/README.md) · [tools](../arpes_viewer/tools/README.md).
 
+To add a lab's own reader or a tool-panel button of one's own, step by step with templates, see [EXTENDING_zh.md](EXTENDING_zh.md) (in Chinese).
+
 ## Layout of the code
 
 ```
@@ -30,7 +32,8 @@ arpes_viewer/        the package itself
     panels/          the tool windows a viewer opens
     common/          long jobs, messages, the GC guard
 devtools/            one-off generators, run by hand
-docs/                the user guides (en, zh, fr; assembled from docs/guide/), their screenshots and PDFs
+docs/                the user guides (en, zh, fr; assembled from docs/guide/), their screenshots and PDFs;
+                     EXTENDING_zh.md and extending/templates/: adding a lab's reader, customising the tool panel
 test/                the tests: loaders/, tools/, ui/ and the code checks
 ```
 

@@ -18,6 +18,20 @@ The pictures' right-click menu keeps only what is used there, axes are
 swapped as a dataset operation, and the core-level check takes its peaks by
 hand and guesses the elements in a window of its own.
 
+- **Extending the program: a technical guide** (2026-12-17, owner's
+  request). `docs/EXTENDING_zh.md`, apart from the user guide, with
+  screenshots and diagrams: how a file reaches a reader (`registry.detect`,
+  priorities), why a lab's reader needs no change to the main loader, where
+  its code goes (in `loader/beamlines/` with one line in
+  `_install_default_loaders`, or outside the program with a launcher of its
+  own), the quick way for Scienta SES (`SESLoader` + `claims`) and MBS
+  (`load_mbs` + the lamp's photon energy), and how to fill an `NxsScan`;
+  then how the tool panel is laid out (`TOOLS`, `TOOL_SECTIONS`) and the
+  places a new button touches, worked through on PyARPES's Richardson-Lucy
+  deconvolution as an example only (not added to the program; the licence
+  question is discussed). Templates, tried on synthetic files:
+  `docs/extending/templates/`. No change to the program itself.
+
 - **ANTARES photon-energy scans: the measured Fermi level** (2026-12-16).
   ANTARES Python Control now moves the energy window with hv and, with a
   gold Fermi-edge calibration, records each frame's Fermi edge
