@@ -429,7 +429,8 @@ use* at the top); for one of those, or to collaborate, contact
 [ding.pei@synchrotron-soleil.fr](mailto:ding.pei@synchrotron-soleil.fr).
 
 For a lab's own analyser (Scienta, MBS or any other format), templates and a
-step-by-step guide are in [docs/EXTENDING_zh.md](../../docs/EXTENDING_zh.md)
+step-by-step guide are in [docs/EXTENDING_en.md](../../docs/EXTENDING_en.md)
+([中文](../../docs/EXTENDING_zh.md))
 (`docs/extending/templates/`).
 
 Copy `loader/beamlines/alba.py` (HDF5) or `loader/beamlines/cassiopee.py`

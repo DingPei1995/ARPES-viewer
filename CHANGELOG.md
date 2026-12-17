@@ -12,15 +12,14 @@ file is the record of how it got that way.
 
 ---
 
-## 1.4.2 — 2026-12-08
+## 1.4.3 — 2026-12-17
 
-The pictures' right-click menu keeps only what is used there, axes are
-swapped as a dataset operation, and the core-level check takes its peaks by
-hand and guesses the elements in a window of its own.
+The program can be made one's own: a guide, in English and Chinese, to
+reading a lab's own files and laying out the tool panel, with templates.
 
-- **Extending the program: a technical guide** (2026-12-17, owner's
-  request). `docs/EXTENDING_zh.md`, apart from the user guide, with
-  screenshots and diagrams: how a file reaches a reader (`registry.detect`,
+- **Extending the program: a technical guide** (owner's request).
+  `docs/EXTENDING_en.md` and `docs/EXTENDING_zh.md`, apart from the user
+  guide, with screenshots and diagrams: how a file reaches a reader (`registry.detect`,
   priorities), why a lab's reader needs no change to the main loader, where
   its code goes (in `loader/beamlines/` with one line in
   `_install_default_loaders`, or outside the program with a launcher of its
@@ -31,6 +30,15 @@ hand and guesses the elements in a window of its own.
   deconvolution as an example only (not added to the program; the licence
   question is discussed). Templates, tried on synthetic files:
   `docs/extending/templates/`. No change to the program itself.
+
+- **The README says so**: a section, *Make it your own*, on adding a lab's
+  reader and rearranging or extending the tool panel, pointing to the guide.
+
+## 1.4.2 — 2026-12-08
+
+The pictures' right-click menu keeps only what is used there, axes are
+swapped as a dataset operation, and the core-level check takes its peaks by
+hand and guesses the elements in a window of its own.
 
 - **ANTARES photon-energy scans: the measured Fermi level** (2026-12-16).
   ANTARES Python Control now moves the energy window with hv and, with a

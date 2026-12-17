@@ -2,7 +2,7 @@
 
 *[English version](USER_GUIDE_en.md) · [中文版](USER_GUIDE_zh.md)*
 
-*Dernière mise à jour : 8 décembre 2026 — pour ARPES viewer v1.4.2*
+*Dernière mise à jour : 17 décembre 2026 — pour ARPES viewer v1.4.3*
 
 La version et sa date figurent dans la barre de titre de la fenêtre principale
 et sur sa dernière ligne. Rapports de bogues, questions et dernière version :
@@ -2901,7 +2901,7 @@ Si le programme ne démarre pas du tout, le journal du lanceur
 ## 8.4 Versions et mises à jour
 
 La barre de titre et la dernière ligne du panneau principal montrent la
-version et sa date (`ARPES viewer v1.4.2 (updated 2026-12-08)`). Ce qui a
+version et sa date (`ARPES viewer v1.4.3 (updated 2026-12-17)`). Ce qui a
 changé à chaque version, et pourquoi, est dans le
 [CHANGELOG](../CHANGELOG.md).
 

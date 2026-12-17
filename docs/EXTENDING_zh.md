@@ -1,5 +1,7 @@
 # 扩展 ARPES viewer：添加自己实验室的 loader，定制工具面板
 
+*[English version](EXTENDING_en.md)*
+
 *技术文档，独立于[用户指南](USER_GUIDE_zh.md)。适用于 ARPES viewer v1.4.x。*
 
 这份文档写给想让程序**读自己实验室的数据**、或者想**在工具面板上加入自己的功能**的用户。
@@ -254,6 +256,8 @@ class MyLabMBSLoader(CassiopeeSpinLoader):
 
 register(MyLabMBSLoader())
 ```
+
+上面 `claims` 的判断（`MBS A1Soft` 以 `LV 2016` 开头）只是占位，请换成你们设备上固定不变的某个字段。
 
 能量轴保持**动能**：费米能级由数据本身用 **Fermi edge fit** 确定，这比假设的功函数可靠。
 `photon_energy_eV` 和 `work_function_eV` 这两个名字是 k 转换、芯能级检查等工具会去找的键

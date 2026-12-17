@@ -5,7 +5,7 @@
 [![User Guide](https://img.shields.io/badge/📖_User_Guide-English-blue?style=flat-square)](https://github.com/DingPei1995/ARPES-viewer/blob/main/docs/USER_GUIDE_en.md)
 [![Local Agent Settings](https://img.shields.io/badge/🤖_Local_Agent_Settings-blue?style=flat-square)](https://github.com/DingPei1995/ARPES-viewer/blob/main/docs/AGENTIC_WORKFLOW_en.md)
 
-**Version 1.4.2** (last modified 8 December 2026) -- what changed is in
+**Version 1.4.3** (last modified 17 December 2026) -- what changed is in
 [CHANGELOG.md](CHANGELOG.md). For non-commercial use only; see the
 [terms of use](#terms-of-use-citation-and-licence).
 
@@ -245,6 +245,38 @@ As with any analysis, check what an agent produced before you publish it.
 
 ---
 
+## Make it your own
+
+The program is meant to be adapted to your lab, and neither change below
+touches the code that reads files or runs the windows:
+
+- **Read your lab's own files.** A lab's reader is one small file. A
+  Scienta analyser run by SES needs about a dozen lines: name it, and say
+  which files are yours by the `Location` in their header. An MBS
+  analyser reuses the program's MBS reader and adds what the files lack,
+  the photon energy of your lamp, say. Any other format fills an
+  `NxsScan`. Once registered, the reader is used by every viewer and tool,
+  by saving and by the AI agent. It can even live in a folder of your own,
+  so an update of the program never touches it.
+- **Lay out the tool panel your way, and add your own functions.** The
+  tabs, headings and buttons are two tables in
+  `ui/launcher/main_window.py`: move a button, rename it, or add a tab of
+  your group's everyday tools. A function of your own (an algorithm from a
+  paper, or from another project, licence permitting) becomes a button in
+  four short places, and its results join the list like any other dataset.
+
+<p align="center">
+  <img src="docs/images/extending_loader_detected.png" width="46%" alt="The Loader window recognising three files, each by a lab's own reader">
+  <img src="docs/images/extending_tool_panel.png" width="50%" alt="The tool panel with a tab of the lab's own, holding a deconvolution button">
+</p>
+
+The guide, with screenshots and a worked example, is
+[`docs/EXTENDING_en.md`](docs/EXTENDING_en.md) ([中文](docs/EXTENDING_zh.md)).
+Copy-ready templates (Scienta, MBS, a general HDF5 reader, a launcher) are
+in [`docs/extending/templates/`](docs/extending/templates/).
+
+---
+
 ## Bug reports
 
 The program saves what went wrong by itself, in
@@ -283,9 +315,10 @@ title bar.
   - [Figures, export and the experiment log](arpes_viewer/tools/output/README.md);
   - [For developers](docs/DEVELOPER.md) -- the layout of the code, and the
     tests (`python -m pytest`).
-- **Extending the program** (in Chinese): [adding your own lab's loader
-  (Scienta, MBS, any format) and customising the tool panel](docs/EXTENDING_zh.md),
-  with copy-ready templates in [`docs/extending/templates/`](docs/extending/templates/).
+- **Extending the program**: adding your own lab's loader (Scienta, MBS,
+  any format) and customising the tool panel -- [English](docs/EXTENDING_en.md)
+  · [中文](docs/EXTENDING_zh.md), with copy-ready templates in
+  [`docs/extending/templates/`](docs/extending/templates/).
 
 ---
 
