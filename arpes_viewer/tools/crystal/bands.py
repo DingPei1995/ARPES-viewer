@@ -180,7 +180,8 @@ class WannierModel(_Everywhere):
     def _hamiltonians(self, k_points):
         frac = self.fractional(k_points)
         phase = np.exp(2j * np.pi * frac @ self.R.T) / self.degeneracy   # (N, M)
-        return np.einsum("nm,mab->nab", phase, self.H)
+        nw = self.H.shape[1]
+        return (phase @ self.H.reshape(len(self.R), -1)).reshape(len(phase), nw, nw)
 
     def diagonalise(self, k_points):
         h = self._hamiltonians(k_points)
@@ -285,17 +286,17 @@ def named_path(params, text: str, step: float = 0.01):
     k, distance, ticks = sample_path(points, names, step)
     if jumps:
         # remove the segments that were jumps: they have no length
+        # iterate from the end so earlier indices stay valid as ticks shrink
         keep = np.ones(len(k), dtype=bool)
         edges = np.searchsorted(distance, [t[0] for t in ticks])
-        for j in jumps:
+        for j in reversed(jumps):
             lo, hi = edges[j], edges[j + 1]
             keep[lo + 1:hi] = False
             shift = ticks[j + 1][0] - ticks[j][0]
             distance[hi:] -= shift
-            ticks = (ticks[:j + 1] + [(ticks[j + 1][0] - shift,
-                                       f"{ticks[j][1]}|{ticks[j + 1][1]}")]
+            ticks = (ticks[:j] + [(ticks[j][0],
+                                   f"{ticks[j][1]}|{ticks[j + 1][1]}")]
                      + [(d - shift, t) for d, t in ticks[j + 2:]])
-            ticks.pop(j)
         k, distance = k[keep], distance[keep]
     return k, distance, ticks
 

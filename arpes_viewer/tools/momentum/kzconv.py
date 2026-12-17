@@ -151,8 +151,12 @@ def kz_bounds(photon_energy, angle, energy, *, inner_potential: float,
         if kz_lo is None:
             kz_lo, kz_hi, par_lo, par_hi = values
         else:
-            kz_lo = min(kz_lo, values[0]); kz_hi = max(kz_hi, values[1])
-            par_lo = min(par_lo, values[2]); par_hi = max(par_hi, values[3])
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", RuntimeWarning)
+                kz_lo = float(np.nanmin([kz_lo, values[0]]))
+                kz_hi = float(np.nanmax([kz_hi, values[1]]))
+                par_lo = float(np.nanmin([par_lo, values[2]]))
+                par_hi = float(np.nanmax([par_hi, values[3]]))
     if not np.isfinite([kz_lo, kz_hi, par_lo, par_hi]).all():
         raise ValueError(
             "no part of this scan has a real k_z. The inner potential is "

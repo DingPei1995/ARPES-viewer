@@ -200,8 +200,9 @@ def read_bxsf(path: str, k_scale: float = 1.0, fermi=None, progress=None):
     with open(path, encoding="utf-8", errors="replace") as handle:
         text = handle.read()
     match = re.search(r"Fermi\s+Energy\s*:\s*([-+0-9.eEdD]+)", text)
-    file_fermi = float(match.group(1).replace("D", "E")) if match else 0.0
-    block = re.search(r"BEGIN_BANDGRID_3D\w*(.*?)END_BANDGRID_3D", text, re.S | re.I)
+    file_fermi = (float(match.group(1).replace("D", "E").replace("d", "E"))
+                  if match else 0.0)
+    block = re.search(r"BEGIN_BANDGRID_3D[^\n]*\n(.*?)END_BANDGRID_3D", text, re.S | re.I)
     if block is None:
         raise ValueError("no BANDGRID_3D block in the file")
     lines = [line.strip() for line in block.group(1).splitlines() if line.strip()]
@@ -299,8 +300,11 @@ def read_hr(path: str, lattice=None, fermi=None, progress=None):
         for rows, read_bytes in _line_chunks(handle, 200000):
             done += read_bytes
             R = rows[:, :3].astype(int)
-            unique, inverse = np.unique(R, axis=0, return_inverse=True)
-            places = np.array([order.setdefault(tuple(r), len(order)) for r in unique])
+            unique, first_idx, inverse = np.unique(
+                R, axis=0, return_index=True, return_inverse=True)
+            for idx in np.argsort(first_idx):
+                order.setdefault(tuple(unique[idx]), len(order))
+            places = np.array([order[tuple(r)] for r in unique])
             H[places[inverse.ravel()], rows[:, 3].astype(int) - 1,
               rows[:, 4].astype(int) - 1] = rows[:, 5] + 1j * rows[:, 6]
             if progress:
@@ -446,7 +450,8 @@ def read_spaghetti(path: str, fermi: float = 0.0):
     if not bands:
         raise ValueError("no bands in the file")
     first = np.array(bands[0])
-    distance = first[:, 3]
+    # Wien2k writes kx, ky, kz and the path distance in bohr^-1 (a0^-1).
+    distance = first[:, 3] / BOHR
     energies = np.array([np.array(b)[:, 4] for b in bands if len(b) == len(first)])
     labels = []
     klist = os.path.splitext(path)[0] + ".klist_band"
@@ -458,8 +463,8 @@ def read_spaghetti(path: str, fermi: float = 0.0):
                 name = line[:10].strip()
                 if name and index < len(distance):
                     labels.append((float(distance[index]), _greek(name)))
-    return BandPath(distance, energies, labels, k=first[:, :3], fermi=fermi,
-                    name=os.path.basename(path))
+    return BandPath(distance, energies, labels, k=first[:, :3] / BOHR,
+                    fermi=fermi, name=os.path.basename(path))
 
 
 # --------------------------------------------------------------------------
@@ -862,7 +867,15 @@ def _line_chunks(handle, rows: int, usecols=None):
         size = sum(len(l) for l in lines)
         lines = [l for l in lines if l.strip()]
         if lines:
-            yield np.loadtxt(lines, ndmin=2, usecols=usecols), size
+            ncols = len(lines[0].split())
+            flat = np.fromstring(" ".join(lines), dtype=float, sep=" ")
+            if ncols > 0 and flat.size == len(lines) * ncols:
+                arr = flat.reshape(len(lines), ncols)
+                if usecols is not None:
+                    arr = arr[:, list(usecols)]
+            else:
+                arr = np.loadtxt(lines, ndmin=2, usecols=usecols)
+            yield arr, size
 
 
 def _row_chunks(path: str, rows: int, usecols=None):
@@ -1101,7 +1114,19 @@ def detect(path: str):
         return "win"
     if len(nonblank) > 4 and len(_ints(nonblank[1]) or []) == 1 \
             and len(_ints(nonblank[2]) or []) == 1 and _ints(nonblank[3]):
-        rows = [r.split() for r in nonblank[3:40]]
+        nr = _ints(nonblank[2])[0]
+        # Degeneracy counts are written ~15 per line; scan past them if needed
+        idx = 3
+        seen = 0
+        while idx < len(nonblank) and seen < nr:
+            vals = _ints(nonblank[idx])
+            if not vals:
+                break
+            seen += len(vals)
+            idx += 1
+        rows = [r.split() for r in nonblank[idx:idx + 20]]
+        if not rows:
+            rows = [r.split() for r in nonblank[3:40]]
         if any(len(r) == 7 and _ints(" ".join(r[:5])) for r in rows):
             return "hr"
     if len(lines) > 6 and len(_ints(lines[0]) or []) == 4 \

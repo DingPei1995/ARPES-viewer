@@ -408,7 +408,8 @@ def _energy(axis: np.ndarray, label: str, array: np.ndarray):
     axis = np.asarray(axis, dtype=float)
     scale = "kinetic"
     if "binding" in name.casefold():
-        axis = -axis
+        if axis.size and np.nanmedian(axis) > 0:
+            axis = -axis
         scale = "binding"
     if axis.size > 1 and axis[0] > axis[-1]:
         axis = axis[::-1].copy()

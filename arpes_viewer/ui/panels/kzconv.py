@@ -722,9 +722,14 @@ class KzConversionDialog(QDialog):
             self._levels_set = True
             self._apply_colormap()
         self._show_plane()
+        dkz = (float(kz_axis[-1] - kz_axis[0]) / max(kz_axis.size - 1, 1)
+               if kz_axis.size > 1 else 0.0)
+        dkp = (float(kpar_axis[-1] - kpar_axis[0]) / max(kpar_axis.size - 1, 1)
+               if kpar_axis.size > 1 else 0.0)
         self.image.setRect(pg.QtCore.QRectF(
-            kz_axis[0], kpar_axis[0],
-            kz_axis[-1] - kz_axis[0], kpar_axis[-1] - kpar_axis[0]))
+            float(kz_axis[0]) - 0.5 * dkz, float(kpar_axis[0]) - 0.5 * dkp,
+            float(kz_axis[-1] - kz_axis[0]) + dkz,
+            float(kpar_axis[-1] - kpar_axis[0]) + dkp))
         self._draw_zone_lines(kz_axis, kpar_axis)
         self._write_report(kz_axis, kpar_axis, plane)
         preview = getattr(self, "_plane_preview", None)

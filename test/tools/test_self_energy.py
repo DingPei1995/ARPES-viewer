@@ -124,10 +124,12 @@ def test_the_bare_velocity_is_found_from_the_two_curves_alone(noise, tolerance):
     assert mismatch < 0.3
 
 
-def test_the_resolution_is_removed_from_the_width_in_quadrature():
+def test_the_resolution_is_removed_from_the_width_via_voigt():
     series = _series(ENERGY)
     resolution = 0.01
-    series.widths = np.hypot(series.widths, resolution)
+    # Voigt FWHM of Lorentzian w_L convolved with Gaussian resolution w_G
+    wl = series.widths
+    series.widths = 0.5346 * wl + np.sqrt(0.2166 * wl ** 2 + resolution ** 2)
     bare = D.bare_band_line(K_F, V_BARE)
     np.testing.assert_allclose(
         D.self_energy(series, bare, resolution=resolution).imaginary,

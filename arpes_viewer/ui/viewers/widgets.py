@@ -38,6 +38,7 @@ All widgets are self-contained PyQt5/pyqtgraph -- no dependency on the lab's
 from __future__ import annotations
 
 import os
+import threading
 import weakref
 import warnings
 
@@ -849,6 +850,7 @@ class NxsData:
 
     #: path -> the single open NxsData for it (see acquire()).
     _open_files: dict = {}
+    _lock = threading.RLock()
 
     def __init__(self, nxs_path: str, entry: str = None, options=None,
                  progress=None):
@@ -895,8 +897,9 @@ class NxsData:
         """Whether :meth:`acquire` would hand back a dataset already open
         (and so read nothing) rather than read the file."""
         key = (os.path.abspath(nxs_path), entry, _options_key(options))
-        existing = cls._open_files.get(key)
-        return existing is not None and existing.alive()
+        with cls._lock:
+            existing = cls._open_files.get(key)
+            return existing is not None and existing.alive()
 
     @classmethod
     def acquire(cls, nxs_path: str, entry: str = None, options=None,
@@ -916,20 +919,27 @@ class NxsData:
         back the cached one would quietly ignore what was asked for.
         """
         key = (os.path.abspath(nxs_path), entry, _options_key(options))
-        existing = cls._open_files.get(key)
-        if existing is not None and existing.alive():
-            existing._refs += 1
-            return existing
-        if existing is not None:
-            # Its file handle died under it. Handing it out again is the
-            # "identifier is not of specified type" crash on the first read;
-            # drop it and open the file afresh instead.
-            cls._open_files.pop(key, None)
-            existing._key = None
+        with cls._lock:
+            existing = cls._open_files.get(key)
+            if existing is not None and existing.alive():
+                existing._refs += 1
+                return existing
+            if existing is not None:
+                # Its file handle died under it. Handing it out again is the
+                # "identifier is not of specified type" crash on the first read;
+                # drop it and open the file afresh instead.
+                cls._open_files.pop(key, None)
+                existing._key = None
         data = cls(nxs_path, entry, options=options, progress=progress)
-        data._key = key
-        cls._open_files[key] = data
-        return data
+        with cls._lock:
+            existing = cls._open_files.get(key)
+            if existing is not None and existing.alive():
+                existing._refs += 1
+                data.scan.close()
+                return existing
+            data._key = key
+            cls._open_files[key] = data
+            return data
 
     def retain(self):
         """Take one more reference (released by :meth:`close`) and return
@@ -937,7 +947,8 @@ class NxsData:
         :meth:`acquire` -- the memory budget handing out what it caches --
         so that every holder owns exactly one reference and closes exactly
         once."""
-        self._refs += 1
+        with NxsData._lock:
+            self._refs += 1
         return self
 
     def alive(self) -> bool:
@@ -956,12 +967,13 @@ class NxsData:
 
     def close(self):
         """Release one reference; the file closes when the last one goes."""
-        self._refs -= 1
-        if self._refs > 0:
-            return
-        if self._key is not None:
-            NxsData._open_files.pop(self._key, None)
-            self._key = None
+        with NxsData._lock:
+            self._refs -= 1
+            if self._refs > 0:
+                return
+            if self._key is not None:
+                NxsData._open_files.pop(self._key, None)
+                self._key = None
         self.scan.close()
 
     # -- spem_4d --------------------------------------------------------
@@ -1470,15 +1482,24 @@ class _InteractiveImageBase(pg.ImageView):
         Records the per-axis resampling factors so the caller can divide the
         image scale by them and leave the picture exactly where it was.
         """
+        cache_key = (id(array), getattr(array, "shape", None),
+                     self._smooth_on, self._smooth_sigma)
+        cached = getattr(self, "_display_cache", None)
+        if cached is not None and cached[0] == cache_key and cached[1] is array:
+            self._display_factors = cached[2]
+            return self._apply_gamma(cached[3])
         data = np.asarray(array, dtype=float)
         if not self._smooth_on:
-            self._display_factors = (1, 1)
-            return self._apply_gamma(data)
-        if self._smooth_sigma > 0:
-            data = smooth2d(data, self._smooth_sigma)
-        factors = tuple(interp_factor(n) for n in data.shape[:2])
+            factors = (1, 1)
+            base = data
+        else:
+            if self._smooth_sigma > 0:
+                data = smooth2d(data, self._smooth_sigma)
+            factors = tuple(interp_factor(n) for n in data.shape[:2])
+            base = upsample2d(data, factors)
         self._display_factors = factors
-        return self._apply_gamma(upsample2d(data, factors))
+        self._display_cache = (cache_key, array, factors, base)
+        return self._apply_gamma(base)
 
     def _apply_gamma(self, data: np.ndarray) -> np.ndarray:
         """Re-shape the intensities inside the colour window: clip to the

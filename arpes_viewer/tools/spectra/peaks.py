@@ -214,6 +214,9 @@ class LineFit:
     resolution: float = 0.0
     success: bool = True
     message: str = ""
+    fermi: bool = False
+    ef: float = 0.0
+    temperature: float = 30.0
 
     @property
     def residual(self) -> np.ndarray:
@@ -224,8 +227,23 @@ class LineFit:
         return self.background + self.heights[index] * self._shape(index)
 
     def _shape(self, index: int) -> np.ndarray:
-        return peak_profile(self.shapes[index], self.x, self.centres[index],
-                            self.widths[index], self.resolution)
+        if not self.fermi:
+            return peak_profile(self.shapes[index], self.x,
+                                self.centres[index], self.widths[index],
+                                self.resolution)
+        x = np.asarray(self.x, dtype=float)
+        sigma = max(float(self.resolution), 0.0) / SIGMA_TO_FWHM
+        if sigma <= 0:
+            return (peak_profile(self.shapes[index], x,
+                                 self.centres[index], self.widths[index], 0.0)
+                    * fermi_function(x, self.ef, self.temperature))
+        kt = K_B * max(float(self.temperature), 1e-6)
+        offsets, weights = _convolution_offsets(sigma, kt)
+        grid = x[:, None] - offsets[None, :]
+        profile = peak_profile(self.shapes[index], grid,
+                               self.centres[index], self.widths[index], 0.0)
+        occ = fermi_function(grid, self.ef, self.temperature)
+        return (profile * occ) @ weights
 
 
 def _weights(y, weighting: str):
@@ -468,30 +486,38 @@ def fit_line(x, y, bands, settings: FitSettings, *, guesses=None,
     spread = float(np.sum((yf - np.mean(yf)) ** 2))
     r_squared = (1.0 - float(np.sum((yf - model) ** 2)) / spread
                  if spread > 0 else float("nan"))
-    areas = np.array([heights[i] * _area_factor(shapes[i], widths[i],
-                                                settings.resolution)
+    # When settings.fermi is True, _design evaluates the unconvolved peak
+    # (resolution=0), multiplies by the Fermi function, and convolves with a
+    # unit-area Gaussian, so heights[i] is the pre-convolution peak height.
+    area_res = 0.0 if settings.fermi else settings.resolution
+    areas = np.array([heights[i] * _area_factor(shapes[i], widths[i], area_res)
                       for i in range(n_bands)])
 
     return LineFit(xf, yf, model, np.asarray(background) * np.ones_like(xf),
                    names, centres, centre_errors, widths, width_errors,
                    heights, height_errors, areas, float(position), chi2,
                    r_squared, shapes, settings.resolution,
-                   bool(result.success), str(result.message))
+                   bool(result.success), str(result.message),
+                   bool(settings.fermi), float(settings.ef),
+                   float(settings.temperature))
 
 
 def _area_factor(shape: str, width: float, resolution: float) -> float:
-    """Integral of a unit-height peak of this shape and width."""
+    """Exact integral of a unit-height peak of this shape and width."""
+    width = max(abs(float(width)), 1e-12)
+    resolution = max(float(resolution), 0.0)
     if shape == "gaussian":
         full = float(np.hypot(width, resolution))
         return full * np.sqrt(np.pi / (4.0 * np.log(2.0)))
-    if shape == "lorentzian" and resolution <= 0:
+    if resolution <= 0:
         return float(np.pi * width / 2.0)
-    # Voigt: integrate the profile once, which is exact enough and avoids a
-    # closed form that is only valid for the normalised shape.
-    grid = np.linspace(-20.0 * (width + resolution), 20.0 * (width + resolution),
-                       4001)
-    return float(np.trapezoid(peak_profile(shape, grid, 0.0, width, resolution),
-                              grid))
+    # Exact integral of peak_profile (Voigt normalized to unit peak height):
+    # int Re[w((x + i*gamma)/(sigma*sqrt(2)))] dx = sigma * sqrt(2*pi),
+    # divided by the peak value Re[w(i*gamma/(sigma*sqrt(2)))].
+    sigma = max(resolution, 1e-12) / SIGMA_TO_FWHM
+    gamma = width / 2.0
+    peak = float(np.real(wofz(1j * gamma / (sigma * np.sqrt(2.0)))))
+    return float(sigma * np.sqrt(2.0 * np.pi) / max(peak, 1e-30))
 
 
 def _numeric_jacobian(function, params, relative: float = 1e-6):

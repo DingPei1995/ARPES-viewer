@@ -374,7 +374,7 @@ class Workspace:
         labels = dict(scan.labels)
         labels[slots[e]] = "E - E_F (eV)"
         info = dict(scan.info or {})
-        info["fitEF.ef_subtracted"] = float(ef)
+        info["fitEF.ef_subtracted"] = float(info.get("fitEF.ef_subtracted") or 0.0) + float(ef)
         new = self._derived(scan.kind, axes, np.asarray(scan.array()), labels,
                             info, name or f"{record['name']} [E-E_F]", ident)
         return self.describe(new)

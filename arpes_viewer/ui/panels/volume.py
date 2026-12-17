@@ -69,7 +69,7 @@ def _colour_face(image, lut, levels, gamma: float = 1.0, shade: float = 1.0,
     scaled = np.nan_to_num(scaled, nan=0.0)
     coloured = scaled
     if gamma != 1.0:
-        coloured = np.power(scaled, 1.0 / max(float(gamma), 1e-6))
+        coloured = np.power(scaled, max(float(gamma), 1e-6))
     index = np.clip((coloured * (len(lut) - 1)).astype(np.int32), 0, len(lut) - 1)
     rgb = (lut[index] * float(np.clip(shade, 0.0, 1.0))).astype(np.uint8)
     alpha = np.where(np.isfinite(values), float(np.clip(opacity, 0.0, 1.0)), 0.0)

@@ -181,7 +181,8 @@ def savgol_smooth(values, axes, windows, order: int = 2, *, in_units: bool = Tru
         if width <= 0:
             continue
         n = _odd(width / axis_step(axis) if in_units else width, lo=order + 2)
-        n = min(n, _odd(out.shape[dim], lo=3))
+        max_n = out.shape[dim] if out.shape[dim] % 2 == 1 else out.shape[dim] - 1
+        n = min(n, max_n)
         if n <= order + 1:
             continue
         out = signal.savgol_filter(out, n, order, axis=dim, mode="interp")
@@ -235,7 +236,9 @@ def derivative(values, axes, dim: int, order: int = 2, *, window=None,
     """
     values = np.asarray(values, dtype=float)
     dim = int(dim) % values.ndim
-    step = axis_step(axes[dim])
+    axis = np.asarray(axes[dim], dtype=float).ravel()
+    step = axis_step(axis)
+    sign = -1.0 if (axis.size >= 2 and axis[-1] < axis[0]) else 1.0
     if poly is None:
         poly = order + 1
     if window is None:
@@ -243,15 +246,18 @@ def derivative(values, axes, dim: int, order: int = 2, *, window=None,
     else:
         n = _odd(float(window) / step if in_units else float(window), lo=order + 2)
     n = max(n, order + 2 if (order + 2) % 2 else order + 3)
-    n = min(_odd(n), _odd(values.shape[dim]))
+    max_n = values.shape[dim] if values.shape[dim] % 2 == 1 else values.shape[dim] - 1
+    n = min(_odd(n), max_n)
+    if n < 3:
+        return np.zeros_like(values)
     if n <= poly:
         poly = max(1, n - 1)
     poly = max(poly, order)
 
     mask = np.isfinite(values)
     filled = _fill_nans(values)
-    out = signal.savgol_filter(filled, n, poly, deriv=order, delta=step,
-                               axis=dim, mode="interp")
+    out = signal.savgol_filter(filled, n, poly, deriv=order,
+                               delta=sign * step, axis=dim, mode="interp")
     if negate:
         out = -out
     return _restore_nans(out, mask)
@@ -549,12 +555,30 @@ def symmetry_operations(fold: int = 1, *, mirror_angles=(), inversion: bool = Fa
     """
     fold = max(1, int(fold))
     rotations = [360.0 * i / fold for i in range(fold)]
-    ops = [(angle, None) for angle in rotations]
+    if inversion:
+        rotations.extend(angle + 180.0 for angle in list(rotations))
+    seen = set()
+    ops = []
+
+    def _add(angle: float, mirror):
+        a = round(angle % 360.0, 6) % 360.0
+        if mirror is None:
+            key = (a, None)
+            if key not in seen:
+                seen.add(key)
+                ops.append((a, None))
+        else:
+            eff = round((float(mirror) + 0.5 * a) % 180.0, 6) % 180.0
+            key = ("mirror", eff)
+            if key not in seen:
+                seen.add(key)
+                ops.append((a, float(mirror)))
+
+    for angle in rotations:
+        _add(angle, None)
     for line in mirror_angles:
         for angle in rotations:
-            ops.append((angle, float(line)))
-    if inversion:
-        ops.extend([(angle + 180.0, None) for angle in rotations])
+            _add(angle, float(line))
     return ops
 
 
@@ -674,12 +698,10 @@ def tougaard_background(energy, spectrum, *, b: float = 2866.0, c: float = 1643.
     order = np.argsort(energy)
     e = energy[order]
     y = np.nan_to_num(spectrum[order], nan=0.0)
-    step = np.gradient(e)
-    background = np.zeros_like(y)
-    for i in range(y.size):
-        loss = e[i:] - e[i]
-        kernel = b * loss / ((c + loss ** 2) ** 2)
-        background[i] = np.sum(kernel * y[i:] * step[i:])
+    step = np.gradient(e) if e.size > 1 else np.zeros_like(e)
+    loss = e[None, :] - e[:, None]
+    kernel = np.where(loss > 0.0, b * loss / ((c + loss ** 2) ** 2), 0.0)
+    background = kernel @ (y * step)
     out = np.empty_like(background)
     out[order] = background
     return out

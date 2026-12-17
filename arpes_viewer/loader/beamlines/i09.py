@@ -298,7 +298,8 @@ def _role(name: str, axis: np.ndarray, unit: str) -> tuple:
     with I09's photon energies (keV on the hard branch, put in eV)."""
     folded = name.casefold()
     if folded in _HV_KEV:
-        if unit.casefold() == "kev" or (axis.size and np.nanmax(np.abs(axis)) < 30):
+        u = unit.casefold().strip()
+        if u == "kev" or (not u and axis.size and np.nanmax(np.abs(axis)) < 30):
             axis = axis * 1000.0
         return "photon_energy", f"Photon energy ({ENERGY_UNIT})", axis
     if folded in _HV_EV:

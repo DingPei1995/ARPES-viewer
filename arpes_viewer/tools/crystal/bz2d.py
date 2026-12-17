@@ -37,8 +37,8 @@ def reciprocal_vectors_2d(a1: np.ndarray, a2: np.ndarray):
     area = float(np.cross(a1_3d, a2_3d)[2])
     if abs(area) < 1e-12:
         raise ValueError("a1 and a2 are parallel (degenerate 2-D lattice)")
-    b1_3d = 2.0 * np.pi * np.cross(z, a2_3d) / area
-    b2_3d = 2.0 * np.pi * np.cross(a1_3d, z) / area
+    b1_3d = 2.0 * np.pi * np.cross(a2_3d, z) / area
+    b2_3d = 2.0 * np.pi * np.cross(z, a1_3d) / area
     return b1_3d[:2], b2_3d[:2]
 
 

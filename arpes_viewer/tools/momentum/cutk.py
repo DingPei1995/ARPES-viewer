@@ -226,18 +226,38 @@ def convert_cut(slit_deg, energy_eV, value, *, deflector_deg: float,
 
     k_par = along[:, None] * k0[None, :]
     k_perp = across[:, None] * k0[None, :]
-    source = _signed_radius(k_par, k_perp) if radial else k_par
 
     # k_parallel is monotonic in the slit angle for any sane angular range;
     # if it ever is not, a 1-D interpolation per energy row is the wrong
     # tool and silently producing nonsense would be worse than stopping.
-    direction = np.sign(source[-1, 0] - source[0, 0])
-    if direction == 0 or not np.all(np.diff(source[:, 0]) * direction > 0):
+    direction = np.sign(k_par[-1, 0] - k_par[0, 0])
+    if direction == 0 or not np.all(np.diff(k_par[:, 0]) * direction > 0):
         raise ValueError("the cut's k axis is not monotonic in the slit "
                          "angle; check the deflector and Gamma angles")
 
-    lo, hi = cut_extent(slit, energy, radial=radial, trim=trim,
-                        energy_offset_eV=0.0, **geometry)
+    if radial:
+        # Compute radial bounds without mapping k_par == 0 to 0.0
+        radius = np.hypot(k_par, k_perp)
+        neg_mask = k_par <= 0
+        pos_mask = k_par >= 0
+        neg_vals = np.where(neg_mask, -radius, np.nan)
+        pos_vals = np.where(pos_mask, radius, np.nan)
+        if trim:
+            lo_candidates = np.nanmin(
+                np.where(neg_mask, -radius, radius), axis=0)
+            hi_candidates = np.nanmax(
+                np.where(pos_mask, radius, -radius), axis=0)
+            lo = float(np.max(lo_candidates))
+            hi = float(np.min(hi_candidates))
+            if not (hi > lo):
+                lo = float(np.nanmin(np.where(neg_mask, -radius, radius)))
+                hi = float(np.nanmax(np.where(pos_mask, radius, -radius)))
+        else:
+            lo = float(np.nanmin(np.where(neg_mask, -radius, radius)))
+            hi = float(np.nanmax(np.where(pos_mask, radius, -radius)))
+    else:
+        lo, hi = cut_extent(slit, energy, radial=False, trim=trim,
+                            energy_offset_eV=0.0, **geometry)
     if not (hi > lo):
         raise ValueError("the cut covers no k range with these settings")
     k_axis = np.linspace(lo, hi, int(n_k))
@@ -250,23 +270,45 @@ def convert_cut(slit_deg, energy_eV, value, *, deflector_deg: float,
     out = np.full((k_axis.size, energy.size), np.nan, dtype=float)
     k_step = float(k_axis[1] - k_axis[0])
     for j in range(energy.size):
-        column = source[:, j]
         row = values[:, j]
+        kp_col = k_par[:, j]
         # Fewer k points than slit channels: average each output step's
-        # worth of channels instead of interpolating between two of them.
-        measured = float(np.median(np.abs(np.diff(column))))
+        # worth of channels along k_par (which has no gap).
+        measured = float(np.median(np.abs(np.diff(kp_col))))
         if measured > 0:
             row = rebin.box_filter(row[:, None], (k_step / measured, 1.0))[:, 0]
-        if column[0] > column[-1]:
-            column, row = column[::-1], row[::-1]
-        out[:, j] = np.interp(k_axis, column, row)
-        out[(k_axis < column[0] - tolerance)
-            | (k_axis > column[-1] + tolerance), j] = np.nan
-        if radial:
-            # Inside |k| < the row's closest approach there is no data at
-            # all, and np.interp would happily draw a line across the gap.
+        if not radial:
+            column = kp_col
+            if column[0] > column[-1]:
+                column, row = column[::-1], row[::-1]
+            out[:, j] = np.interp(k_axis, column, row)
+            out[(k_axis < column[0] - tolerance)
+                | (k_axis > column[-1] + tolerance), j] = np.nan
+        else:
+            # Interpolate negative and positive k_par branches independently
+            # so k_par == 0 sits at +-|k_perp| and the gap is never bridged.
+            r_col = np.hypot(kp_col, k_perp[:, j])
             gap = float(np.min(np.abs(k_perp[:, j])))
-            out[np.abs(k_axis) < gap, j] = np.nan
+            neg = kp_col <= 0
+            if np.count_nonzero(neg) >= 2:
+                nr = -r_col[neg]
+                nv = row[neg]
+                order_n = np.argsort(nr)
+                nr, nv = nr[order_n], nv[order_n]
+                sel = (k_axis <= 0) & (k_axis >= nr[0] - tolerance) & (k_axis <= nr[-1] + tolerance)
+                if np.any(sel):
+                    out[sel, j] = np.interp(k_axis[sel], nr, nv)
+            pos = kp_col >= 0
+            if np.count_nonzero(pos) >= 2:
+                pr = r_col[pos]
+                pv = row[pos]
+                order_p = np.argsort(pr)
+                pr, pv = pr[order_p], pv[order_p]
+                sel = (k_axis >= 0) & (k_axis >= pr[0] - tolerance) & (k_axis <= pr[-1] + tolerance)
+                if np.any(sel):
+                    out[sel, j] = np.interp(k_axis[sel], pr, pv)
+            if gap > tolerance:
+                out[np.abs(k_axis) < gap - tolerance, j] = np.nan
 
     perp = np.abs(k_perp)
     # How far the arc departs from the straight chord through its ends --
