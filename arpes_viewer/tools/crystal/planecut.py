@@ -46,11 +46,27 @@ class Plane:
 def to_model_frame(params, reciprocal) -> np.ndarray:
     """The matrix taking a Cartesian k of the crystal's standard frame
     (``params``) into the calculation's (rows ``reciprocal``): through the
-    fractional coordinates both share."""
-    from arpes_viewer.tools.crystal.lattice import primitive_vectors, reciprocal_vectors
+    fractional coordinates both share.
 
-    b_std = reciprocal_vectors(primitive_vectors(params))
-    return np.linalg.inv(b_std) @ np.asarray(reciprocal, float)
+    Checks whether the primitive-cell transform is orthogonal (pure rotation/
+    reflection); if not, tests the conventional reciprocal cell so DFT or
+    Wannier calculations run in a conventional cell map without distortion.
+    """
+    from arpes_viewer.tools.crystal.lattice import (
+        conventional_vectors, primitive_vectors, reciprocal_vectors)
+
+    rec = np.asarray(reciprocal, float)
+    b_prim = reciprocal_vectors(primitive_vectors(params))
+    m_prim = np.linalg.inv(b_prim) @ rec
+    err_prim = float(np.max(np.abs(m_prim.T @ m_prim - np.eye(3))))
+    if err_prim <= 1e-2:
+        return m_prim
+    b_conv = reciprocal_vectors(conventional_vectors(params))
+    m_conv = np.linalg.inv(b_conv) @ rec
+    err_conv = float(np.max(np.abs(m_conv.T @ m_conv - np.eye(3))))
+    if err_conv < err_prim:
+        return m_conv
+    return m_prim
 
 
 def plane_of(params, reciprocal, hkl, offset: float = 0.0,

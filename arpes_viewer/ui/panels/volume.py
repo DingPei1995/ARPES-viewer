@@ -304,6 +304,13 @@ def paint_scene(state, painter, rect, *, font=None, title_font=None,
     # seam whose other half is hidden is still recognised as a seam.
     real_edges = dict(zip((id(f) for f in visible), V.outline_edges(visible)))
     luts = {}
+    face_cache = getattr(state, "_face_qimage_cache", None)
+    if face_cache is None:
+        try:
+            face_cache = {}
+            state._face_qimage_cache = face_cache
+        except Exception:
+            face_cache = None
     for face, screen in V.sort_faces(visible, state.camera, state.bounds):
         pixels = to_pixels(screen)
         nu, nv = face.image.shape
@@ -311,11 +318,24 @@ def paint_scene(state, painter, rect, *, font=None, title_font=None,
         if style is None:
             style = FaceStyle(state.colormap, state.flip, tuple(state.levels),
                               state.gamma)
-        key = (style.colormap, style.flip)
-        if key not in luts:
-            luts[key] = colormaps.get_lut(style.colormap, flip=style.flip)
-        qimage = _colour_face(face.image, luts[key], style.levels, style.gamma,
-                              _shade(face), style.opacity, style.fade)
+        shade = _shade(face)
+        lvl = tuple(style.levels) if style.levels is not None else None
+        fkey = (id(face.image), face.image.shape, style.colormap, bool(style.flip),
+                lvl, float(style.gamma), round(shade, 6),
+                float(style.opacity), float(style.fade))
+        cached = face_cache.get(fkey) if face_cache is not None else None
+        if cached is not None and cached[0] is face.image:
+            qimage = cached[1]
+        else:
+            key = (style.colormap, style.flip)
+            if key not in luts:
+                luts[key] = colormaps.get_lut(style.colormap, flip=style.flip)
+            qimage = _colour_face(face.image, luts[key], style.levels, style.gamma,
+                                  shade, style.opacity, style.fade)
+            if face_cache is not None:
+                if len(face_cache) >= 64:
+                    face_cache.pop(next(iter(face_cache)))
+                face_cache[fkey] = (face.image, qimage)
         painter.save()
         painter.setTransform(_face_transform(pixels, nu, nv), True)
         painter.drawImage(QRectF(0, 0, nu, nv), qimage)

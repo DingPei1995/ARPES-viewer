@@ -57,7 +57,7 @@ __all__ = ["companion_files", "read", "read_bxsf", "write_bxsf", "read_hr", "wri
            "read_matlab_grid", "detect", "survey", "split_groups", "join_pieces",
            "formats_for", "GOALS", "FORMATS"]
 
-BOHR = 0.529177210903
+from arpes_viewer.tools.constants import BOHR_ANGSTROM as BOHR
 
 #: what the user wants of a calculation, and what it takes:
 #: "dispersion" (E against k: along a path, or along a measured cut),

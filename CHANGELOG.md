@@ -22,8 +22,12 @@ plus selectable deflector geometry modes and optional photon-momentum correction
   - `momentum.kspace`, `momentum.cutk`, Map/Cut k-conversion dialogs, and
     `live.py`/`workspace.py`: added a 3-way **Deflector mode** selector
     (`Polar (default)`, `Scienta DA30` radial electrostatic deflector per
-    Ishida & Shin RSI 89, 043903, and `MBS deflector` placeholder pending
-    local MBS LabVIEW lens-table calibration).
+    Ishida & Shin RSI 89, 043903, and `MBS deflector` radially symmetric
+    electrostatic octupole deflector confirmed from A1Soft/CALIB#28 DEFL and
+    LAC calibration tables).
+  - `tools.constants`: centralized CODATA 2018 physical constants (`K0_PER_SQRT_EV`,
+    `A_CONST`, `K_PHOTON_PER_EV`, `K_B`, `BOHR_ANGSTROM`, `RYDBERG_EV`) shared
+    across `kspace`, `kzconv`, `bands`, `bandfiles`, `fermi`, and `process`.
   - `momentum.kspace`, `momentum.cutk`, `momentum.kzconv`, and all three
     k-conversion dialogs: added an optional **Photon momentum** checkbox
     (off by default) with photon energy and incidence angle controls.
@@ -120,6 +124,28 @@ plus selectable deflector geometry modes and optional photon-momentum correction
       (`get_profile`, `get_image`, `viewer_screenshot`) non-read-only and
       fixed keyword forwarding in `convert_cut_to_k`/`convert_map_to_k`, and
       closed/avoided `np.memmap` leaks during `list_entries()`.
+  - **Crystal fixes, UI rendering caches, momentum loop speedup & UI modularization:**
+    - `crystal.lattice`, `crystal.planecut`, `crystal.fermisurface`:
+      detected primitive rhombohedral-axes input in `primitive_vectors()`,
+      added orthogonality check with conventional-cell fallback in
+      `to_model_frame()`, and replaced 26-neighbour clipping with exact
+      `bz3d.face_planes` sequential Sutherland–Hodgman clipping.
+    - `ui.panels.figure_painter`, `ui.panels.figure_canvas`, `ui.panels.volume`,
+      `ui.viewers.widgets`: added bounded panel `QImage` cache and moved
+      `setMinimumSize` out of `paintEvent`, cached coloured 3-D slice
+      `QImage`s across interactive rotations, and folded `gamma` into the
+      256-entry colormap LUT.
+    - `momentum.kspace`, `momentum.kzconv`: pre-masked `convert_map()` to the
+      light cone before inverse trig with an affine fast path for uniform
+      angle axes; hoisted `alpha_index` and `hv`-step regularity checks out of
+      the energy loop in `to_kz_cube()` and added `rebin.box_filter`
+      anti-aliasing.
+    - **UI modularization:** split `figure.py` (`figure_painter`,
+      `figure_canvas`, `figure_tools`), `widgets.py` (`data_model`,
+      `export_dialog`, `controls`), and `windows.py` (`bz_dialog`,
+      `fermi_dialog`, `kconv_dialog`, `data_ops_dialog`) with full backwards-
+      compatible re-exports, and encapsulated `app.py` runtime state in
+      `app_state.AppController`.
 
 ## 1.4 — 1.4.0 to 1.4.3, 2026-12-02 to 2026-12-17
 

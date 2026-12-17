@@ -52,7 +52,7 @@ except ImportError as exc:      # pragma: no cover - scipy is a hard dependency
 
 
 #: Boltzmann's constant in eV/K.
-K_B = 8.617333262e-5
+from arpes_viewer.tools.constants import K_B
 #: FWHM = SIGMA_TO_FWHM * sigma for a Gaussian.
 SIGMA_TO_FWHM = 2.0 * np.sqrt(2.0 * np.log(2.0))
 #: The parameters of the model, in the order the fitter uses.

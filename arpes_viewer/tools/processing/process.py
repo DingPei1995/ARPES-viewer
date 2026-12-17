@@ -45,7 +45,7 @@ import numpy as np
 from scipy import ndimage, signal
 
 #: Boltzmann's constant in eV/K -- the same value tools.spectra.fermi uses.
-K_B = 8.617333262e-5
+from arpes_viewer.tools.constants import K_B
 
 
 # ==========================================================================

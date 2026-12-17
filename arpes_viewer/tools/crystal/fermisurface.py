@@ -109,58 +109,69 @@ def marching_tetrahedra(values, level: float):
     return np.concatenate(out) if out else np.zeros((0, 3, 3))
 
 
-def _neighbours(reciprocal):
-    b = np.asarray(reciprocal, float)
-    g = [i * b[0] + j * b[1] + k * b[2] for i in (-1, 0, 1) for j in (-1, 0, 1)
-         for k in (-1, 0, 1) if (i, j, k) != (0, 0, 0)]
-    return np.array(g)
+def _zone_planes(reciprocal):
+    """Outward unit normals and positive offsets ``(normals, offsets)`` of the
+    exact first Brillouin zone faces (including higher-shell faces for oblique
+    cells)."""
+    from arpes_viewer.tools.crystal.bz3d import brillouin_zone, face_planes
+
+    zone = brillouin_zone(np.asarray(reciprocal, dtype=float))
+    return face_planes(zone.faces)
 
 
 def inside_zone(points, reciprocal, tol: float = 1e-6):
     """Which of ``points`` (N, 3) lie in the first Brillouin zone (nearer Γ
     than any other reciprocal lattice point)."""
-    g = _neighbours(reciprocal)
+    normals, offsets = _zone_planes(reciprocal)
     points = np.asarray(points, float)
-    return np.all(points @ g.T <= 0.5 * np.sum(g * g, 1) * (1 + tol) + tol, axis=1)
+    return np.all(points @ normals.T <= offsets * (1.0 + tol) + tol, axis=1)
 
 
 def zone_distance(points, reciprocal):
     """How far inside the first zone each of ``points`` lies (Å⁻¹;
-    negative outside): the distance to the nearest of its bounding
-    planes."""
-    g = _neighbours(reciprocal)
-    norms = np.linalg.norm(g, axis=1)
+    negative outside): the signed distance to the nearest bounding face."""
+    normals, offsets = _zone_planes(reciprocal)
     points = np.asarray(points, float)
-    return np.min((0.5 * norms ** 2 - points @ g.T) / norms, axis=-1)
+    return np.min(offsets - points @ normals.T, axis=-1)
 
 
-def clip_to_zone(triangles, reciprocal):
-    """``triangles`` (M, 3, 3) cut at the zone boundary: the parts inside,
-    as triangles. Each is cut where the distance to the boundary (linear
-    along an edge, short of the zone's corners) changes sign, so the
-    surface ends on the zone's faces instead of in a ragged edge."""
+def _clip_triangles_by_plane(triangles, owners, normal, offset, tol: float = 1e-12):
+    """Sutherland–Hodgman clip of ``triangles`` (M, 3, 3) against one half-space
+    ``normal . x <= offset``."""
     if not len(triangles):
-        return triangles, np.zeros(0, dtype=int)
-    d = zone_distance(triangles.reshape(-1, 3), reciprocal).reshape(-1, 3)
-    inside = d >= 0
+        return triangles, owners
+    d = offset - np.einsum("mij,j->mi", triangles, normal)
+    inside = d >= -tol
     count = inside.sum(1)
-    pieces, owners = [triangles[count == 3]], [np.flatnonzero(count == 3)]
+    if np.all(count == 3):
+        return triangles, owners
+    if np.all(count == 0):
+        return np.zeros((0, 3, 3), dtype=float), np.zeros(0, dtype=int)
+
+    pieces = []
+    out_owners = []
+    full = count == 3
+    if full.any():
+        pieces.append(triangles[full])
+        out_owners.append(owners[full])
 
     def cut(p, q, dp, dq):
-        t = dp / np.where(dp != dq, dp - dq, 1.0)
+        denom = dp - dq
+        t = np.where(np.abs(denom) > 1e-15, dp / np.where(np.abs(denom) > 1e-15, denom, 1.0), 0.5)
+        t = np.clip(t, 0.0, 1.0)
         return p + t[:, None] * (q - p)
 
     for lone in range(3):
         a, b = [i for i in range(3) if i != lone]
-        # only the lone corner inside: the small triangle at it
+        # 1 vertex inside -> 1 smaller triangle
         mask = (count == 1) & inside[:, lone]
         if mask.any():
             t, dd = triangles[mask], d[mask]
             pieces.append(np.stack([t[:, lone],
                                     cut(t[:, lone], t[:, a], dd[:, lone], dd[:, a]),
                                     cut(t[:, lone], t[:, b], dd[:, lone], dd[:, b])], 1))
-            owners.append(np.flatnonzero(mask))
-        # only the lone corner outside: the quadrilateral without it
+            out_owners.append(owners[mask])
+        # 2 vertices inside -> quad split into 2 triangles
         mask = (count == 2) & ~inside[:, lone]
         if mask.any():
             t, dd = triangles[mask], d[mask]
@@ -168,8 +179,28 @@ def clip_to_zone(triangles, reciprocal):
             pb = cut(t[:, b], t[:, lone], dd[:, b], dd[:, lone])
             pieces.append(np.stack([t[:, a], t[:, b], pb], 1))
             pieces.append(np.stack([t[:, a], pb, pa], 1))
-            owners += [np.flatnonzero(mask)] * 2
-    return np.concatenate(pieces), np.concatenate(owners)
+            out_owners.append(owners[mask])
+            out_owners.append(owners[mask])
+    if not pieces:
+        return np.zeros((0, 3, 3), dtype=float), np.zeros(0, dtype=int)
+    return np.concatenate(pieces, axis=0), np.concatenate(out_owners, axis=0)
+
+
+def clip_to_zone(triangles, reciprocal):
+    """``triangles`` (M, 3, 3) cut cleanly at every face of the first Brillouin
+    zone via sequential Sutherland–Hodgman half-space clipping, so triangles
+    crossing edges or corners of the zone have no missing corner wedges."""
+    triangles = np.asarray(triangles, dtype=float)
+    if not len(triangles):
+        return triangles, np.zeros(0, dtype=int)
+    normals, offsets = _zone_planes(reciprocal)
+    cur = triangles
+    owners = np.arange(len(triangles), dtype=int)
+    for normal, offset in zip(normals, offsets):
+        cur, owners = _clip_triangles_by_plane(cur, owners, normal, float(offset))
+        if not len(cur):
+            break
+    return cur, owners
 
 
 def sampled(model, n: int = 28, progress=None):

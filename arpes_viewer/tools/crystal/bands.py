@@ -49,7 +49,7 @@ __all__ = ["BandGrid", "WannierModel", "BandPath", "sample_path", "kz_on_sphere"
            "node_line", "follow_band"]
 
 #: k (Å⁻¹) = K_PER_SQRT_EV * sqrt(E_kin (eV)) for a free electron
-K_PER_SQRT_EV = 0.5123167
+from arpes_viewer.tools.constants import K0_PER_SQRT_EV as K_PER_SQRT_EV
 #: k² (Å⁻²) = KZ_FACTOR * E (eV)
 KZ_FACTOR = K_PER_SQRT_EV ** 2
 

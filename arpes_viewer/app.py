@@ -95,6 +95,10 @@ default_flip = False
 #: dataset can be a path rather than a resident cube.
 session = nxs_session.SessionStore()
 
+#: Encapsulated controller view over the launcher's runtime state.
+from arpes_viewer.app_state import AppController  # noqa: E402
+controller = AppController(globals())
+
 #: Kinds that are *not* auto-saved: a 4-D spatial scan is the measurement
 #: itself, gigabytes of it, and writing a copy after every operation would
 #: cost more than it protects. Everything smaller is written.
