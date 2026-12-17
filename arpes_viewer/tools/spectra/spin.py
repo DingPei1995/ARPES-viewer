@@ -394,3 +394,38 @@ def analyse(x, counts, channels, axis: str, *, sherman: float = DEFAULT_SHERMAN,
                       pair_asymmetries=pair_asym, instrumental=instrumental,
                       zero_offset=zero, channels_used=[c.index for c in used],
                       design=design, notes=notes)
+
+
+def rotate_spin_vector(px, py, pz, *, polar_deg: float = 0.0,
+                       tilt_deg: float = 0.0, azimuth_deg: float = 0.0,
+                       inverse: bool = False,
+                       sigma_px=None, sigma_py=None, sigma_pz=None):
+    """Rotate 3-D spin polarisation vector(s) ``(px, py, pz)`` from the
+    analyser frame to the crystal frame (or back when ``inverse=True``) using
+    the same Euler convention ``R = Rz(azimuth) @ Rx(tilt) @ Ry(polar)`` as
+    :func:`arpes_viewer.tools.momentum.kspace.rotation_matrix`.
+
+    Returns ``(px', py', pz')``, or ``((px', py', pz'), (spx', spy', spz'))``
+    when uncertainties are supplied.
+    """
+    from arpes_viewer.tools.momentum.kspace import rotation_matrix
+
+    R = rotation_matrix(polar_deg, tilt_deg, azimuth_deg)
+    if inverse:
+        R = R.T
+    vec = np.stack([np.asarray(px, dtype=float),
+                    np.asarray(py, dtype=float),
+                    np.asarray(pz, dtype=float)], axis=-1)
+    rot = np.einsum("ij,...j->...i", R, vec)
+    out = (rot[..., 0], rot[..., 1], rot[..., 2])
+    if sigma_px is None and sigma_py is None and sigma_pz is None:
+        return out
+    svec = np.stack([
+        np.zeros_like(rot[..., 0]) if sigma_px is None else np.asarray(sigma_px, dtype=float),
+        np.zeros_like(rot[..., 1]) if sigma_py is None else np.asarray(sigma_py, dtype=float),
+        np.zeros_like(rot[..., 2]) if sigma_pz is None else np.asarray(sigma_pz, dtype=float),
+    ], axis=-1)
+    # Variance propagation: Var(R v)_i = sum_j R_ij^2 Var(v_j)
+    srot = np.sqrt(np.einsum("ij,...j->...i", R ** 2, svec ** 2))
+    return out, (srot[..., 0], srot[..., 1], srot[..., 2])
+

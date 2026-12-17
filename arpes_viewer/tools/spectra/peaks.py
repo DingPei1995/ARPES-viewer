@@ -52,7 +52,7 @@ from arpes_viewer.tools.spectra.fermi import (K_B, SIGMA_TO_FWHM, fermi_function
 from arpes_viewer.tools.processing.process import shirley_background as _shirley_background
 
 #: Line shapes a band can take.
-PEAK_SHAPES = ("lorentzian", "gaussian", "voigt")
+PEAK_SHAPES = ("lorentzian", "gaussian", "voigt", "doniach_sunjic", "fano")
 #: Backgrounds that can sit under the peaks of one line.
 BACKGROUNDS = ("none", "constant", "linear", "shirley")
 
@@ -60,8 +60,38 @@ BACKGROUNDS = ("none", "constant", "linear", "shirley")
 # ==========================================================================
 # Line shapes
 # ==========================================================================
+def doniach_sunjic(x, centre: float, width: float, asymmetry: float = 0.1):
+    """Unit-height Doniach–Sunjic asymmetric metallic lineshape.
+
+    ``width`` is the Lorentzian FWHM (``2 * gamma``); ``asymmetry`` (``alpha``)
+    lies in ``[0, 0.99)`` and reduces to a pure Lorentzian at ``alpha = 0``.
+    """
+    x = np.asarray(x, dtype=float)
+    gamma = max(abs(float(width)) / 2.0, 1e-12)
+    alpha = float(np.clip(asymmetry, 0.0, 0.95))
+    dx = x - float(centre)
+    raw = (np.cos(0.5 * np.pi * alpha + (1.0 - alpha) * np.arctan2(dx, gamma))
+           / ((dx ** 2 + gamma ** 2) ** (0.5 * (1.0 - alpha))))
+    # Peak maximum sits at theta_max = -pi * alpha / (2 * (2 - alpha)), dx = gamma * tan(theta_max)
+    theta_max = -0.5 * np.pi * alpha / max(2.0 - alpha, 1e-6)
+    dx_max = gamma * np.tan(theta_max)
+    peak = (np.cos(0.5 * np.pi * alpha + (1.0 - alpha) * np.arctan2(dx_max, gamma))
+            / ((dx_max ** 2 + gamma ** 2) ** (0.5 * (1.0 - alpha))))
+    return raw / max(abs(float(peak)), 1e-30)
+
+
+def fano_profile(x, centre: float, width: float, q: float = 5.0):
+    """Unit-height Fano resonance lineshape ``(q + eps)^2 / ((1 + eps^2)(1 + q^2))``."""
+    x = np.asarray(x, dtype=float)
+    half = max(abs(float(width)) / 2.0, 1e-12)
+    q = float(q)
+    eps = (x - float(centre)) / half
+    return ((q + eps) ** 2) / ((1.0 + eps ** 2) * (1.0 + q ** 2))
+
+
 def peak_profile(shape: str, x, centre: float, width: float,
-                 resolution: float = 0.0, gaussian_width: float = 0.0):
+                 resolution: float = 0.0, gaussian_width: float = 0.0,
+                 asymmetry: float = 0.1, q: float = 5.0):
     """One unit-height peak. ``width`` is the FWHM throughout.
 
     FWHM, never the half width: ``fit_MDC_demo`` uses the half width in its
@@ -78,6 +108,28 @@ def peak_profile(shape: str, x, centre: float, width: float,
     resolution = max(float(resolution), 0.0)
     g_int = max(float(gaussian_width), 0.0)
 
+    if shape == "doniach_sunjic":
+        base = doniach_sunjic(x, centre, width, asymmetry=asymmetry)
+        if resolution > 0:
+            sigma = resolution / SIGMA_TO_FWHM
+            offsets, weights = _convolution_offsets(sigma, 0.0)
+            conv = np.sum(
+                doniach_sunjic(x[:, None] - offsets[None, :], centre, width,
+                               asymmetry=asymmetry) * weights[None, :], axis=1)
+            peak = float(np.max(np.abs(conv))) if conv.size else 1.0
+            return conv / max(peak, 1e-30)
+        return base
+    if shape == "fano":
+        base = fano_profile(x, centre, width, q=q)
+        if resolution > 0:
+            sigma = resolution / SIGMA_TO_FWHM
+            offsets, weights = _convolution_offsets(sigma, 0.0)
+            conv = np.sum(
+                fano_profile(x[:, None] - offsets[None, :], centre, width,
+                             q=q) * weights[None, :], axis=1)
+            peak = float(np.max(np.abs(conv))) if conv.size else 1.0
+            return conv / max(peak, 1e-30)
+        return base
     if shape == "gaussian":
         full = float(np.hypot(width, resolution))
         sigma = full / SIGMA_TO_FWHM
@@ -709,3 +761,98 @@ def suggest_seed(x, y, centre: float, *, window: float = None):
     above = x[near][y[near] - floor >= height / 2.0]
     width = float(above.max() - above.min()) if above.size > 1 else span / 20.0
     return height, max(width, span / 200.0)
+
+
+# ==========================================================================
+# Superconducting Dynes gap model & fitter
+# ==========================================================================
+@dataclass
+class DynesFit:
+    """Result of fitting a superconducting gap with the Dynes formula."""
+    gap: float
+    gamma: float
+    ef: float
+    scale: float
+    background: float
+    errors: dict
+    x: np.ndarray
+    model: np.ndarray
+    success: bool
+    chi2: float = np.nan
+
+
+def dynes_dos(energy, gap: float, gamma: float, ef: float = 0.0) -> np.ndarray:
+    """Dynes superconducting density of states (Dynes et al., PRL 41, 1509):
+
+    ``N(E) = Re[ |E - ef - i*gamma| / sqrt((E - ef - i*gamma)^2 - gap^2) ]``.
+    """
+    e = np.asarray(energy, dtype=float) - float(ef)
+    delta = abs(float(gap))
+    g = max(abs(float(gamma)), 1e-9)
+    z = np.abs(e) - 1j * g
+    # Principal branch with positive real part above the gap
+    root = np.sqrt(z * z - delta * delta)
+    root = np.where(np.real(root) < 0.0, -root, root)
+    return np.real(z / np.where(np.abs(root) > 1e-18, root, 1e-18))
+
+
+def fit_dynes_gap(energy, intensity, *, temperature: float = 10.0,
+                  resolution: float = 0.01, ef: float = 0.0,
+                  symmetrised: bool = False, window=None,
+                  gap_guess: float = 0.015, gamma_guess: float = 0.002) -> DynesFit:
+    """Fit a superconducting EDC (raw or symmetrised around ``E_F``) using the
+    Dynes density of states convolved with Gaussian instrumental resolution."""
+    x = np.asarray(energy, dtype=float)
+    y = np.asarray(intensity, dtype=float)
+    mask = np.isfinite(x) & np.isfinite(y)
+    if window is not None:
+        lo, hi = sorted((float(window[0]), float(window[1])))
+        mask &= (x >= lo) & (x <= hi)
+    xf, yf = x[mask], y[mask]
+    if xf.size < 6:
+        raise ValueError("need at least 6 finite points to fit a Dynes gap")
+
+    sigma = max(float(resolution), 0.0) / SIGMA_TO_FWHM
+    kt = K_B * max(float(temperature), 1e-6)
+    offsets, weights = _convolution_offsets(sigma, 0.0) if sigma > 0 else (np.array([0.0]), np.array([1.0]))
+
+    def evaluate(grid, params):
+        gap, gamma, ef_v, scale, bkg = params
+        shifted = grid[:, None] - offsets[None, :]
+        dos = dynes_dos(shifted, gap, gamma, ef_v)
+        if not symmetrised:
+            dos = dos * fermi_function(shifted, ef_v, kt)
+        conv = np.sum(dos * weights[None, :], axis=1)
+        return scale * conv + bkg
+
+    y_min, y_max = float(np.min(yf)), float(np.max(yf))
+    p0 = np.array([max(abs(float(gap_guess)), 1e-4),
+                   max(abs(float(gamma_guess)), 1e-5),
+                   float(ef), max(y_max - y_min, 1e-6), y_min], dtype=float)
+    span = max(float(xf.max() - xf.min()), 1e-3)
+    lo_b = [0.0, 1e-6, float(xf.min()), 0.0, -np.inf]
+    hi_b = [span, span, float(xf.max()), np.inf, np.inf]
+    p0 = np.clip(p0, lo_b, hi_b)
+
+    from scipy.optimize import least_squares
+
+    res = least_squares(lambda p: evaluate(xf, p) - yf, p0, bounds=(lo_b, hi_b), max_nfev=2000)
+    names = ("gap", "gamma", "ef", "scale", "background")
+    dof = max(xf.size - len(names), 1)
+    chi2 = float(np.sum(res.fun ** 2) / dof)
+    errors = {n: np.nan for n in names}
+    try:
+        jtj = res.jac.T @ res.jac
+        cov = np.linalg.pinv(jtj) * chi2
+        for name, var in zip(names, np.diag(cov)):
+            errors[name] = float(np.sqrt(max(var, 0.0)))
+    except Exception:
+        pass
+    p = res.x
+    return DynesFit(
+        gap=float(p[0]), gamma=float(p[1]), ef=float(p[2]),
+        scale=float(p[3]), background=float(p[4]),
+        errors=errors, x=x.copy(), model=evaluate(x, p),
+        success=bool(res.success), chi2=chi2,
+    )
+

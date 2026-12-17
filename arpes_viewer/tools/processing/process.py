@@ -1009,3 +1009,83 @@ def record_step(source_info: dict, step: Step) -> dict:
     if step.name == "smooth":
         info["proc.tag"] = SMOOTHED_TAG
     return info
+
+
+# ==========================================================================
+# 7. Energy symmetrisation around E_F & Lucy–Richardson deconvolution
+# ==========================================================================
+def symmetrise_energy(values, axes, *, ef: float = 0.0, dim: int = 1):
+    """Symmetrise an ARPES spectrum around the Fermi level ``ef``:
+
+    ``I_sym(E) = I(ef + dE) + I(ef - dE)`` where ``dE = E - ef``.
+
+    This removes the Fermi–Dirac cutoff for particle-hole symmetric states
+    near ``E_F`` (Norman et al., Nature 392, 157 (1998)) so superconducting
+    gaps appear directly as a dip at ``E = ef``.
+
+    Works on 1D, 2D, or 3D arrays along ``dim``. Points whose mirror energy
+    ``2 * ef - E`` lies outside the measured energy axis become NaN.
+    Returns ``(symmetrised, new_axes)``.
+    """
+    arr = np.asarray(values, dtype=float)
+    axis = np.asarray(axes[dim], dtype=float)
+    if axis.size < 2:
+        raise ValueError("energy axis needs at least two points to symmetrise")
+    ef = float(ef)
+    mirrored = 2.0 * ef - axis
+
+    ascending = axis[-1] >= axis[0]
+    src_axis = axis if ascending else axis[::-1]
+    moved = np.moveaxis(arr, dim, -1)
+    src = moved if ascending else moved[..., ::-1]
+
+    flat = src.reshape(-1, axis.size)
+    out_flat = np.empty_like(flat)
+    for i in range(flat.shape[0]):
+        row = flat[i]
+        finite = np.isfinite(row)
+        if finite.sum() < 2:
+            out_flat[i] = np.nan
+            continue
+        interp = np.interp(mirrored, src_axis[finite], row[finite],
+                           left=np.nan, right=np.nan)
+        out_flat[i] = moved.reshape(-1, axis.size)[i] + interp
+
+    out = np.moveaxis(out_flat.reshape(moved.shape), -1, dim)
+    return out, list(axes)
+
+
+def lucy_richardson(values, sigma, *, iterations: int = 10):
+    """Iterative non-negative Richardson–Lucy deconvolution with a Gaussian PSF.
+
+    ``sigma`` is the Gaussian PSF standard deviation in pixels (scalar or one
+    value per axis). Non-finite pixels are held fixed and restored as NaN.
+    """
+    arr = np.asarray(values, dtype=float)
+    n_iter = max(1, int(iterations))
+    if np.ndim(sigma) == 0:
+        sig = (max(float(sigma), 0.0),) * arr.ndim
+    else:
+        sig = tuple(max(float(s), 0.0) for s in sigma)
+    if len(sig) != arr.ndim:
+        raise ValueError(f"sigma length {len(sig)} does not match {arr.ndim}D data")
+    if all(s <= 0.0 for s in sig):
+        return arr.copy()
+
+    finite = np.isfinite(arr)
+    if not finite.any():
+        return arr.copy()
+    floor = float(np.nanmin(arr))
+    shifted = np.where(finite, arr - min(floor, 0.0), 0.0)
+    eps = max(float(np.max(shifted)) * 1e-12, 1e-30)
+    estimate = np.maximum(shifted, eps)
+
+    for _ in range(n_iter):
+        blurred = ndimage.gaussian_filter(estimate, sigma=sig, mode="nearest")
+        ratio = shifted / np.maximum(blurred, eps)
+        correction = ndimage.gaussian_filter(ratio, sigma=sig, mode="nearest")
+        estimate = estimate * correction
+
+    out = estimate + min(floor, 0.0)
+    return np.where(finite, out, np.nan)
+

@@ -37,7 +37,9 @@ from scipy import ndimage, sparse
 from scipy.sparse.linalg import splu
 
 __all__ = ["Keystone", "keystone_correct", "Region", "patch_regions",
-           "find_bad_regions", "detector_frames", "apply_to", "not_on_detector"]
+           "find_bad_regions", "detector_frames", "apply_to", "not_on_detector",
+           "subpixel_shift_2d", "align_frames_subpixel",
+           "mcp_nonlinearity_correction"]
 
 
 def not_on_detector(info: dict):
@@ -359,3 +361,92 @@ def apply_to(values, axes, kind: str, *, keystone: Keystone = None,
         if progress and (i % 8 == 0 or i == n - 1):
             progress((i + 1) / n, f"Slice {i + 1} of {n}")
     return out
+
+
+# --------------------------------------------------------------------------
+# 2D sub-pixel drift alignment & MCP nonlinearity correction
+# --------------------------------------------------------------------------
+def subpixel_shift_2d(reference, target) -> tuple[float, float]:
+    """Estimate the 2D sub-pixel shift ``(dy, dx)`` that aligns ``target`` onto
+    ``reference`` using FFT phase correlation with parabolic peak refinement."""
+    ref = np.nan_to_num(np.asarray(reference, dtype=float), nan=0.0)
+    tgt = np.nan_to_num(np.asarray(target, dtype=float), nan=0.0)
+    if ref.shape != tgt.shape or ref.ndim != 2:
+        raise ValueError("reference and target must be 2D arrays of the same shape")
+    f_ref = np.fft.fft2(ref - ref.mean())
+    f_tgt = np.fft.fft2(tgt - tgt.mean())
+    cross = f_ref * np.conj(f_tgt)
+    mag = np.abs(cross)
+    corr = np.real(np.fft.ifft2(cross / np.maximum(mag, 1e-30)))
+    peak = np.unravel_index(int(np.argmax(corr)), corr.shape)
+
+    shifts = []
+    for axis, idx in enumerate(peak):
+        n = corr.shape[axis]
+        prev_idx = (idx - 1) % n
+        next_idx = (idx + 1) % n
+        if axis == 0:
+            v0, v1, v2 = corr[prev_idx, peak[1]], corr[idx, peak[1]], corr[next_idx, peak[1]]
+        else:
+            v0, v1, v2 = corr[peak[0], prev_idx], corr[peak[0], idx], corr[peak[0], next_idx]
+        denom = (v0 - 2.0 * v1 + v2)
+        delta = 0.5 * (v0 - v2) / denom if abs(denom) > 1e-15 else 0.0
+        delta = float(np.clip(delta, -0.5, 0.5))
+        s = float(idx) + delta
+        if s > n / 2.0:
+            s -= n
+        shifts.append(s)
+    return float(shifts[0]), float(shifts[1])
+
+
+def align_frames_subpixel(frames, *, reference_index: int = 0):
+    """Align a stack of 2D frames ``(n, ny, nx)`` to ``frames[reference_index]``
+    using sub-pixel FFT phase correlation. Returns ``(aligned, shifts)``."""
+    stack = np.asarray(frames, dtype=float)
+    if stack.ndim != 3:
+        raise ValueError(f"expected 3D stack (n, ny, nx), got {stack.shape}")
+    ref = stack[int(reference_index)]
+    out = np.empty_like(stack)
+    shifts = []
+    for i in range(stack.shape[0]):
+        if i == int(reference_index):
+            shifts.append((0.0, 0.0))
+            out[i] = stack[i]
+            continue
+        dy, dx = subpixel_shift_2d(ref, stack[i])
+        shifts.append((dy, dx))
+        finite = np.isfinite(stack[i])
+        clean = np.where(finite, stack[i], 0.0)
+        shifted = ndimage.shift(clean, shift=(dy, dx), order=1, mode="constant", cval=np.nan)
+        mask = ndimage.shift(finite.astype(float), shift=(dy, dx), order=1, mode="constant", cval=0.0)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            out[i] = np.where(mask > 0.5, shifted / np.maximum(mask, 1e-12), np.nan)
+    return out, shifts
+
+
+def mcp_nonlinearity_correction(values, *, dead_time: float = 0.0,
+                                poly_coeffs=None):
+    """Correct microchannel-plate (MCP) count-rate nonlinearity.
+
+    - ``dead_time > 0`` applies the non-paralyzable dead-time correction
+      ``I_true = I / (1 - dead_time * I)`` (with safety cap at 95% saturation).
+    - ``poly_coeffs`` (optional iterable ``[c1, c2, ...]``) applies a
+      polynomial response ``c1 * I + c2 * I^2 + ...`` after dead-time correction.
+    """
+    arr = np.asarray(values, dtype=float)
+    out = arr.copy()
+    tau = float(dead_time or 0.0)
+    if tau > 0.0:
+        denom = np.maximum(1.0 - tau * np.maximum(out, 0.0), 0.05)
+        out = np.where(np.isfinite(out), out / denom, np.nan)
+    if poly_coeffs is not None:
+        coeffs = [float(c) for c in poly_coeffs]
+        if coeffs:
+            acc = np.zeros_like(out)
+            power = out.copy()
+            for c in coeffs:
+                acc = acc + c * power
+                power = power * out
+            out = np.where(np.isfinite(arr), acc, np.nan)
+    return out
+

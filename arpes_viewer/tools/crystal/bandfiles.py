@@ -707,6 +707,159 @@ def read_procar(path: str, species=(), counts=()):
     return {key: value / total for key, value in sorted(sums.items())}
 
 
+def read_procar_spin(path: str) -> dict:
+    """Read non-collinear VASP ``PROCAR`` spin projections ``(sx, sy, sz)``.
+
+    In a non-collinear (``LNONCOLLINEAR = .TRUE.``) PROCAR, each ``band``
+    section contains four ``ion ... tot`` tables: total charge, ``sx``, ``sy``,
+    and ``sz``. Returns ``{"sx": (nb, nk), "sy": (nb, nk), "sz": (nb, nk)}``.
+    """
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        text = handle.read()
+    header = re.search(
+        r"# of k-points:\s*(\d+)\s+# of bands:\s*(\d+)\s+# of ions:\s*(\d+)", text)
+    if not header:
+        raise ValueError(f"{os.path.basename(path)} has no PROCAR header")
+    nk, nb, nions = (int(v) for v in header.groups())
+    sx = np.zeros((nb, nk), dtype=float)
+    sy = np.zeros((nb, nk), dtype=float)
+    sz = np.zeros((nb, nk), dtype=float)
+    lines = text.splitlines()
+    k_index = -1
+    band_index = -1
+    table_slot = 0
+    i = 0
+    while i < len(lines):
+        stripped = lines[i].strip()
+        if stripped.startswith("k-point"):
+            k_index += 1
+        elif stripped.startswith("band"):
+            band_index = int(stripped.split()[1]) - 1
+            table_slot = 0
+        elif stripped.startswith("ion") and 0 <= band_index < nb and 0 <= k_index < nk:
+            # Skip ion rows and read the "tot" summary row (last column = total over orbitals)
+            tot_val = 0.0
+            for j in range(1, nions + 2):
+                if i + j >= len(lines):
+                    break
+                row_txt = lines[i + j].strip()
+                if row_txt.startswith("tot"):
+                    parts = row_txt.split()
+                    tot_val = float(parts[-1])
+                    i += j
+                    break
+            else:
+                i += nions
+            if table_slot == 1:
+                sx[band_index, k_index] = tot_val
+            elif table_slot == 2:
+                sy[band_index, k_index] = tot_val
+            elif table_slot == 3:
+                sz[band_index, k_index] = tot_val
+            table_slot += 1
+        i += 1
+    return {"sx": sx, "sy": sy, "sz": sz}
+
+
+def read_vasprun(path: str) -> B.BandPath:
+    """Read band structure directly from a VASP ``vasprun.xml`` file.
+
+    Extracts the final lattice basis, Fermi energy (``<i name="efermi">``),
+    k-point list, and eigenvalues (both ``ISPIN=1`` and ``ISPIN=2``).
+    """
+    import xml.etree.ElementTree as ET
+
+    root = ET.parse(path).getroot()
+    # Lattice vectors (finalpos preferred, else first structure)
+    basis = None
+    for struct in root.findall(".//structure"):
+        if struct.attrib.get("name") == "finalpos" or basis is None:
+            bnode = struct.find("./crystal/varray[@name='basis']")
+            if bnode is not None:
+                rows = [[float(x) for x in v.text.split()] for v in bnode.findall("v")]
+                if len(rows) == 3:
+                    basis = np.array(rows, dtype=float)
+                    if struct.attrib.get("name") == "finalpos":
+                        break
+    reciprocal = L.reciprocal_vectors(basis) if basis is not None else np.eye(3)
+
+    # Fermi level
+    fermi = 0.0
+    ef_node = root.find(".//dos/i[@name='efermi']")
+    if ef_node is not None and ef_node.text:
+        fermi = float(ef_node.text.strip())
+
+    # K-points (fractional)
+    kp_node = root.find(".//kpoints/varray[@name='kpointlist']")
+    if kp_node is None:
+        raise ValueError(f"{os.path.basename(path)} has no kpointlist")
+    k_frac = np.array([[float(x) for x in v.text.split()]
+                       for v in kp_node.findall("v")], dtype=float)
+    k_cart = k_frac @ reciprocal
+    steps = np.linalg.norm(np.diff(k_cart, axis=0), axis=1) if len(k_cart) > 1 else np.zeros(0)
+    distance = np.concatenate([[0.0], np.cumsum(steps)])
+
+    # Eigenvalues: one <set comment="spin 1"> (and optional "spin 2")
+    eig_root = root.find(".//calculation/eigenvalues/array/set")
+    if eig_root is None:
+        eig_root = root.find(".//eigenvalues/array/set")
+    if eig_root is None:
+        raise ValueError(f"{os.path.basename(path)} has no eigenvalues block")
+    spin_blocks = []
+    for spin_set in eig_root.findall("set"):
+        k_sets = spin_set.findall("set")
+        if not k_sets:
+            continue
+        nk_s = len(k_sets)
+        nb_s = len(k_sets[0].findall("r"))
+        block = np.empty((nb_s, nk_s), dtype=float)
+        for ki, kset in enumerate(k_sets):
+            for bi, rnode in enumerate(kset.findall("r")):
+                block[bi, ki] = float(rnode.text.split()[0])
+        spin_blocks.append(block)
+    if not spin_blocks:
+        raise ValueError(f"{os.path.basename(path)} has no eigenvalue sets")
+    energies = np.vstack(spin_blocks)
+    return B.BandPath(distance, energies, [], k=k_cart, fermi=fermi,
+                      name=os.path.basename(path))
+
+
+def read_qe_bands(path: str, *, fermi: float = 0.0,
+                  alat_angstrom: float = None) -> B.BandPath:
+    """Read a Quantum ESPRESSO ``bands.x`` ``*.dat.gnu`` file.
+
+    Each band is stored as a block of ``k_dist  E(eV)`` rows separated by a
+    blank line. If ``alat_angstrom`` is given, converts QE's ``2*pi/a`` k-axis
+    into Å⁻¹; otherwise keeps the file's k-distance directly.
+    """
+    blocks = []
+    cur = []
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            s = line.strip()
+            if not s or s.startswith("#"):
+                if cur:
+                    blocks.append(np.array(cur, dtype=float))
+                    cur = []
+                continue
+            parts = s.split()
+            if len(parts) >= 2:
+                cur.append((float(parts[0]), float(parts[1])))
+    if cur:
+        blocks.append(np.array(cur, dtype=float))
+    if not blocks:
+        raise ValueError(f"{os.path.basename(path)} contains no band blocks")
+    nk = blocks[0].shape[0]
+    if any(b.shape[0] != nk for b in blocks):
+        raise ValueError(f"{os.path.basename(path)}: band blocks have inconsistent k counts")
+    distance = blocks[0][:, 0].copy()
+    if alat_angstrom is not None and float(alat_angstrom) > 0:
+        distance = distance * (2.0 * np.pi / float(alat_angstrom))
+    energies = np.vstack([b[:, 1] for b in blocks])
+    return B.BandPath(distance, energies, [], fermi=float(fermi),
+                      name=os.path.basename(path))
+
+
 # --------------------------------------------------------------------------
 # FPLO + Wannier tools (k_path.exe, H.exe, plot.exe)
 # --------------------------------------------------------------------------

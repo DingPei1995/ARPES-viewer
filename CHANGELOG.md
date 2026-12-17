@@ -146,6 +146,28 @@ plus selectable deflector geometry modes and optional photon-momentum correction
       `fermi_dialog`, `kconv_dialog`, `data_ops_dialog`) with full backwards-
       compatible re-exports, and encapsulated `app.py` runtime state in
       `app_state.AppController`.
+  - **Scientific colormaps, superconducting/spectral & DFT/crystal/spin extensions:**
+    - `tools.output.colormaps`, `ui.viewers.controls`, `ui.viewers.widgets`:
+      curated 16 publication-grade colormaps (`gray`, `viridis`, `inferno`,
+      `magma`, `plasma`, `cividis`, `bone`, `hot`, `copper`, `blackbody`,
+      `bluehot`, `blue`, `terrain`, `RdBu_r`, `coolwarm`, `redwhiteblue`) and
+      added display-only **Log** (`log10`) and **Sym** (zero-symmetric `-M..+M`)
+      toggles to `LevelBar`.
+    - `processing.process`, `spectra.peaks`, `processing.detector`: added
+      energy symmetrisation around `E_F` (`symmetrise_energy`), iterative
+      `lucy_richardson` deconvolution, `doniach_sunjic` and `fano` peak
+      profiles, superconducting `dynes_dos` / `fit_dynes_gap`, 2-D sub-pixel
+      FFT phase-correlation drift alignment (`subpixel_shift_2d`,
+      `align_frames_subpixel`), and `mcp_nonlinearity_correction`.
+    - `crystal.bandfiles`, `crystal.bands`, `crystal.bz2d`, `crystal.highsym`,
+      `spectra.spin`: added `read_vasprun` (`vasprun.xml`), `read_qe_bands`
+      (`bands.dat.gnu`), non-collinear `read_procar_spin`, spinor Wannier
+      `WannierModel.spin_expectation`, Popescu–Zunger `unfold_bands`,
+      arbitrary `(hkl)` 2-D `surface_brillouin_zone`, 3-D `rotate_spin_vector`,
+      and completed Setyawan–Curtarolo high-symmetry point tables for all 14
+      Bravais lattices (`ORCC`, `ORCI`, `ORCF`, `MCL`, `MCLC`, `TRI`).
+    - Regenerated all User Guide screenshots in `docs/images/` using
+      `devtools/guide_screenshots.py` on synthetic demo data.
 
 ## 1.4 — 1.4.0 to 1.4.3, 2026-12-02 to 2026-12-17
 

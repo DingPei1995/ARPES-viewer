@@ -34,8 +34,8 @@ CELLS = {
     "tI, c < a": (LatticeParams(4, 4, 3, space_group=139), "BCT1"),
     "tI, c > a": (LatticeParams(3, 3, 8, space_group=139), "BCT2"),
     "oP": (LatticeParams(3, 4, 5, space_group=47), "ORC"),
-    "mC": (LatticeParams(3, 4, 5, 90, 100, 90, space_group=12), None),
-    "aP": (LatticeParams(3, 4, 5, 70, 80, 100, space_group=2), None),
+    "mC": (LatticeParams(3, 4, 5, 90, 100, 90, space_group=12), "MCLC"),
+    "aP": (LatticeParams(3, 4, 5, 70, 80, 100, space_group=2), "TRI"),
 }
 
 

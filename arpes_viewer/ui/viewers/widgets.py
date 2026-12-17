@@ -888,6 +888,7 @@ class _InteractiveImageBase(pg.ImageView):
         #: produced, per array axis -- setImage's scale divides by these
         self._display_factors = (1, 1)
         self._gamma = 1.0           # display-only intensity exponent
+        self._log_scale = False     # display-only log10 intensity scale
         self._levels = None         # the colour window gamma is applied in
         self._aspect_ratio = None   # locked x:y scale, or None to stretch
         self._aspect_box = None     # the AspectBox shaping this view, if any
@@ -970,6 +971,30 @@ class _InteractiveImageBase(pg.ImageView):
         self._smooth_sigma = max(0.0, float(sigma))
         self.redraw()
 
+    def set_log_scale(self, enabled: bool):
+        """Toggle display-only logarithmic (log10) intensity scaling."""
+        self._log_scale = bool(enabled)
+        self._levels = None
+        self.redraw()
+
+    @staticmethod
+    def _apply_log(data: np.ndarray) -> np.ndarray:
+        finite = data[np.isfinite(data)]
+        if finite.size == 0:
+            return data
+        lo = float(finite.min())
+        hi = float(finite.max())
+        if hi <= lo:
+            return np.zeros_like(data, dtype=float)
+        if lo >= 0.0:
+            pos = finite[finite > 0.0]
+            floor = max(float(pos.min()) * 0.5, hi * 1e-4) if pos.size else 1.0
+            with np.errstate(invalid="ignore", divide="ignore"):
+                return np.log10(np.maximum(data, floor))
+        shift = -lo + (hi - lo) * 1e-4
+        with np.errstate(invalid="ignore", divide="ignore"):
+            return np.log10(np.maximum(data + shift, (hi - lo) * 1e-4))
+
     def _for_display(self, array: np.ndarray) -> np.ndarray:
         """Turn a data array into what is actually drawn.
 
@@ -985,7 +1010,7 @@ class _InteractiveImageBase(pg.ImageView):
         image scale by them and leave the picture exactly where it was.
         """
         cache_key = (id(array), getattr(array, "shape", None),
-                     self._smooth_on, self._smooth_sigma)
+                     self._smooth_on, self._smooth_sigma, self._log_scale)
         cached = getattr(self, "_display_cache", None)
         if cached is not None and cached[0] == cache_key and cached[1] is array:
             self._display_factors = cached[2]
@@ -999,6 +1024,8 @@ class _InteractiveImageBase(pg.ImageView):
                 data = smooth2d(data, self._smooth_sigma)
             factors = tuple(interp_factor(n) for n in data.shape[:2])
             base = upsample2d(data, factors)
+        if self._log_scale:
+            base = self._apply_log(base)
         self._display_factors = factors
         self._display_cache = (cache_key, array, factors, base)
         return self._apply_gamma(base)

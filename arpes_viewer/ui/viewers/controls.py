@@ -124,6 +124,8 @@ class LevelBar(QWidget):
 
     levelsChanged = pyqtSignal(float, float)
     gammaChanged = pyqtSignal(float)
+    logChanged = pyqtSignal(bool)
+    symChanged = pyqtSignal(bool)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -211,6 +213,19 @@ class LevelBar(QWidget):
             "Display only -- exported data stays raw.")
         self.gamma_box.valueChanged.connect(self.gammaChanged.emit)
         layout.addWidget(self.gamma_box)
+
+        self.log_box = QCheckBox("Log")
+        self.log_box.setToolTip(
+            "Logarithmic (log10) intensity display scale. Display only.")
+        self.log_box.toggled.connect(self.logChanged.emit)
+        layout.addWidget(self.log_box)
+
+        self.sym_box = QCheckBox("Sym")
+        self.sym_box.setToolTip(
+            "Lock colour scale symmetrically around zero (-M .. +M), ideal "
+            "for 2nd derivatives, curvature, and spin asymmetry.")
+        self.sym_box.toggled.connect(self._on_sym_toggled)
+        layout.addWidget(self.sym_box)
 
         self.region = pg.LinearRegionItem(values=(0.0, 1.0), orientation="vertical",
                                            brush=pg.mkBrush(13, 115, 119, 60),
@@ -306,7 +321,31 @@ class LevelBar(QWidget):
         tol = 1e-6 * (self._hi - self._lo)
         return lo <= self._lo + tol and hi >= self._hi - tol
 
+    def _on_sym_toggled(self, checked: bool):
+        self.symChanged.emit(bool(checked))
+        if checked:
+            lo, hi = self.levels()
+            mag = max(abs(lo), abs(hi))
+            if mag > 0:
+                if self._lo > -mag or self._hi < mag:
+                    self._lo = min(self._lo, -mag)
+                    self._hi = max(self._hi, mag)
+                    self.bar.setXRange(self._lo, self._hi, padding=0)
+                    self.region.setBounds((self._lo, self._hi))
+                self.region.setRegion((-mag, mag))
+
     def _on_region_changed(self):
+        if self.sym_box.isChecked() and not self._syncing:
+            lo, hi = self.levels()
+            mag = max(abs(lo), abs(hi))
+            if mag > 0 and (abs(lo + mag) > 1e-9 * mag or abs(hi - mag) > 1e-9 * mag):
+                self._syncing = True
+                try:
+                    self.region.blockSignals(True)
+                    self.region.setRegion((-mag, mag))
+                    self.region.blockSignals(False)
+                finally:
+                    self._syncing = False
         self._update_labels()
         lo, hi = self.levels()
         if hi > lo:
@@ -886,6 +925,7 @@ class ImagePanel(QWidget):
         layout.addWidget(scroll_strip(self.level_bar))
         self.level_bar.levelsChanged.connect(self._on_levels_changed)
         self.level_bar.gammaChanged.connect(self.view.set_gamma)
+        self.level_bar.logChanged.connect(self.view.set_log_scale)
         #: the min/max the user set, kept while the slice position moves
         #: (energy bar, cursor, ...); None follows each image's full range
         self._user_levels = None
