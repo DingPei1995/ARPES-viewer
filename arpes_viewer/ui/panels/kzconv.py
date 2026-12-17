@@ -1044,12 +1044,33 @@ class KzConversionDialog(QDialog):
         return "<br>".join(lines)
 
     # -- converting --------------------------------------------------------
+    def _provenance_snapshot(self, settings: dict) -> dict:
+        """Capture all UI parameters used by a conversion before it starts."""
+        return {
+            "settings": dict(settings),
+            "theta_corrected": bool(self.theta_correct.isChecked()),
+            "n_kz": int(self.n_kz.value()),
+            "n_kpar": int(self.n_kpar.value()),
+            "space_group": int(self.space_group.value()),
+            "lattice_a": float(self.lat_a.value()),
+            "lattice_b": float(self.lat_b.value()),
+            "lattice_c": float(self.lat_c.value()),
+            "lattice_alpha": float(self.lat_alpha.value()),
+            "lattice_beta": float(self.lat_beta.value()),
+            "lattice_gamma": float(self.lat_gamma.value()),
+            "surface_hkl": tuple(self.surface_hkl()),
+            "kpar_hkl": tuple(self.kpar_hkl()),
+            "kpar_rotation_deg": float(self.kpar_rotation.value()),
+            "surface_period_invA": float(self.surface_period()),
+        }
+
     def convert(self):
         remembered.remember(self.REMEMBERED, self._shape(),
                             self.remembered_settings())
         cube = np.asarray(self.contour.full_cube(), dtype=float)
         settings = self.settings()
-        n_kz, n_kpar = int(self.n_kz.value()), int(self.n_kpar.value())
+        snapshot = self._provenance_snapshot(settings)
+        n_kz, n_kpar = snapshot["n_kz"], snapshot["n_kpar"]
         hv, angle, energy = self.hv, self.angle, self.energy
 
         def work(report):
@@ -1060,38 +1081,43 @@ class KzConversionDialog(QDialog):
                                      n_kpar=n_kpar, progress=tick, **settings)
 
         started = nxs_jobs.run_job(
-            self, "Converting to momentum", work, on_done=self._finish,
+            self, "Converting to momentum", work,
+            on_done=lambda converted: self._finish(converted, snapshot=snapshot),
             on_error=lambda exc: self.report.setHtml(
                 f"<span style='color:#c00'>{exc}</span>"))
         if not started:
             self.report.setHtml("Another operation is running.")
 
-    def _finish(self, converted):
+    def _finish(self, converted, snapshot: dict | None = None):
         kz_axis, kpar_axis, energy, out = converted
         data = self.contour.data
         scan = data.scan
-        settings = self.settings()
+        if snapshot is None:
+            snapshot = self._provenance_snapshot(self.settings())
+        settings = snapshot["settings"]
         parameters = dict(settings)
         phi = np.asarray(settings["work_function"], dtype=float)
         parameters["work_function"] = float(np.mean(phi))
         parameters["hv_calibrated"] = bool(phi.ndim)
         if phi.ndim:
             parameters["work_function_per_hv"] = " ".join(f"{v:.4f}" for v in phi)
-        parameters["theta_corrected"] = bool(self.theta_correct.isChecked())
+        h, k, l = snapshot["surface_hkl"]
+        kh, kk, kl = snapshot["kpar_hkl"]
+        parameters["theta_corrected"] = snapshot["theta_corrected"]
         parameters.update({
-            "n_kz": int(self.n_kz.value()),
-            "n_kpar": int(self.n_kpar.value()),
-            "space_group": int(self.space_group.value()),
-            "lattice_a": float(self.lat_a.value()),
-            "lattice_b": float(self.lat_b.value()),
-            "lattice_c": float(self.lat_c.value()),
-            "lattice_alpha": float(self.lat_alpha.value()),
-            "lattice_beta": float(self.lat_beta.value()),
-            "lattice_gamma": float(self.lat_gamma.value()),
-            "surface_hkl": " ".join(str(v) for v in self.surface_hkl()),
-            "kpar_hkl": " ".join(str(v) for v in self.kpar_hkl()),
-            "kpar_rotation_deg": float(self.kpar_rotation.value()),
-            "surface_period_invA": float(self.surface_period()),
+            "n_kz": snapshot["n_kz"],
+            "n_kpar": snapshot["n_kpar"],
+            "space_group": snapshot["space_group"],
+            "lattice_a": snapshot["lattice_a"],
+            "lattice_b": snapshot["lattice_b"],
+            "lattice_c": snapshot["lattice_c"],
+            "lattice_alpha": snapshot["lattice_alpha"],
+            "lattice_beta": snapshot["lattice_beta"],
+            "lattice_gamma": snapshot["lattice_gamma"],
+            "surface_hkl": f"{h} {k} {l}",
+            "kpar_hkl": f"{kh} {kk} {kl}",
+            "kpar_rotation_deg": snapshot["kpar_rotation_deg"],
+            "surface_period_invA": snapshot["surface_period_invA"],
         })
         info = record_step(dict(scan.info),
                            Step("kz_to_k", parameters,
@@ -1100,19 +1126,17 @@ class KzConversionDialog(QDialog):
         # Hand the crystal on to the Brillouin-zone dialog of the converted
         # map, so the zone drawn there starts as the one drawn here rather
         # than as a 3 A cubic cell along (001).
-        h, k, l = self.surface_hkl()
-        kh, kk, kl = self.kpar_hkl()
         info.update({
             "bz.mode": "3d", "bz.zone": "conventional",
-            "bz.space_group": int(self.space_group.value()),
-            "bz.a": float(self.lat_a.value()), "bz.b": float(self.lat_b.value()),
-            "bz.c": float(self.lat_c.value()),
-            "bz.alpha": float(self.lat_alpha.value()),
-            "bz.beta": float(self.lat_beta.value()),
-            "bz.gamma": float(self.lat_gamma.value()),
+            "bz.space_group": snapshot["space_group"],
+            "bz.a": snapshot["lattice_a"], "bz.b": snapshot["lattice_b"],
+            "bz.c": snapshot["lattice_c"],
+            "bz.alpha": snapshot["lattice_alpha"],
+            "bz.beta": snapshot["lattice_beta"],
+            "bz.gamma": snapshot["lattice_gamma"],
             "bz.h": h, "bz.k": k, "bz.l": l,
             "bz.kpar_h": kh, "bz.kpar_k": kk, "bz.kpar_l": kl,
-            "bz.azimuth_deg": float(self.kpar_rotation.value()),
+            "bz.azimuth_deg": snapshot["kpar_rotation_deg"],
             "bz.offset": 0.0,
         })
 

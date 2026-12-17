@@ -537,26 +537,43 @@ def read_eigenval(path: str, lattice=None, fermi=None, procar: bool = True):
     folder = os.path.dirname(os.path.abspath(path))
     with open(path, encoding="utf-8", errors="replace") as handle:
         lines = handle.read().splitlines()
+    header0 = lines[0].split()
+    ispin = int(header0[3]) if len(header0) >= 4 else 1
     _nelect, nk, nb = (int(v) for v in lines[5].split()[:3])
-    k_frac, energies = [], []
+    k_frac, energies_up, energies_dn = [], [], []
     position = 6
     for _k in range(nk):
         while not lines[position].strip():
             position += 1
         k_frac.append([float(v) for v in lines[position].split()[:3]])
         position += 1
-        row = []
+        row_up, row_dn = [], []
         for _b in range(nb):
-            row.append(float(lines[position].split()[1]))
+            parts = lines[position].split()
+            row_up.append(float(parts[1]))
+            if ispin == 2 and len(parts) >= 3:
+                row_dn.append(float(parts[2]))
             position += 1
-        energies.append(row)
+        energies_up.append(row_up)
+        if row_dn:
+            energies_dn.append(row_dn)
     k_frac = np.array(k_frac)
-    energies = np.array(energies).T                      # (bands, nk)
+    if energies_dn and len(energies_dn) == nk:
+        energies = np.vstack([np.array(energies_up).T, np.array(energies_dn).T])
+    else:
+        energies = np.array(energies_up).T               # (bands, nk)
+    n_bands_total = energies.shape[0]
     if lattice is None:
-        try:
-            lattice, species, counts = read_poscar(os.path.join(folder, "POSCAR"))
-        except OSError:
-            raise ValueError("the cell is needed: put POSCAR beside EIGENVAL") from None
+        loaded_cell = None
+        for cell_name in ("POSCAR", "CONTCAR"):
+            try:
+                loaded_cell = read_poscar(os.path.join(folder, cell_name))
+                break
+            except OSError:
+                continue
+        if loaded_cell is None:
+            raise ValueError("the cell is needed: put POSCAR or CONTCAR beside EIGENVAL")
+        lattice, species, counts = loaded_cell
     else:
         species, counts = [], []
     b = reciprocal_of(lattice)
@@ -567,6 +584,9 @@ def read_eigenval(path: str, lattice=None, fermi=None, procar: bool = True):
     if procar and os.path.exists(os.path.join(folder, "PROCAR")):
         try:
             weights = read_procar(os.path.join(folder, "PROCAR"), species, counts)
+            # Only attach weights matching the band count of EIGENVAL
+            weights = {k: v for k, v in weights.items()
+                       if v.shape == (n_bands_total, nk)}
         except (ValueError, IndexError):
             weights = {}
     line_mode = _kpoints_labels(folder)
@@ -591,42 +611,61 @@ def read_eigenval(path: str, lattice=None, fermi=None, procar: bool = True):
         return BandPath(distance, energies, labels, k=k_cart, fermi=fermi,
                         weights={k: v for k, v in weights.items()},
                         name=os.path.basename(path))
-    # a grid: the fractional coordinates must fill a regular mesh
-    axes = [np.unique(np.round(np.mod(k_frac[:, i], 1.0), 6)) for i in range(3)]
+    # a grid: round before mod 1.0 so -1e-16 snaps to 0.0 rather than 1.0
+    wrapped = [np.mod(np.round(k_frac[:, i], 6), 1.0) for i in range(3)]
+    axes = [np.unique(w) for w in wrapped]
     n = [len(a) for a in axes]
     if int(np.prod(n)) != nk:
         raise ValueError("EIGENVAL holds a k mesh reduced by symmetry; run "
                          "with ISYM = 0 for the full zone, or export a .bxsf")
-    index = [np.searchsorted(axes[i], np.round(np.mod(k_frac[:, i], 1.0), 6))
-             for i in range(3)]
-    values = np.zeros((nb, *n))
+    index = [np.searchsorted(axes[i], wrapped[i]) for i in range(3)]
+    values = np.zeros((n_bands_total, *n))
     values[:, index[0], index[1], index[2]] = energies
     grid_weights = {}
     for key, w in weights.items():
-        arr = np.zeros((nb, *n))
+        arr = np.zeros((n_bands_total, *n))
         arr[:, index[0], index[1], index[2]] = w
         grid_weights[key] = arr
     return BandGrid(b, values, origin=[a[0] for a in axes], fermi=fermi,
                     weights=grid_weights, name=os.path.basename(path))
 
 
+def _procar_orbital_shell(name: str) -> str:
+    """Map a VASP PROCAR column name (e.g. 's', 'py', 'dxy', 'x2-y2', 'z2',
+    'fxyz') to its angular-momentum shell letter ('s', 'p', 'd', 'f')."""
+    low = name.strip().lower()
+    if low == "s":
+        return "s"
+    if low.startswith("p"):
+        return "p"
+    if low.startswith("f"):
+        return "f"
+    if low.startswith("d") or low in ("xy", "yz", "xz", "z2", "x2-y2", "x2"):
+        return "d"
+    return low[:1] or "s"
+
+
 def read_procar(path: str, species=(), counts=()):
     """Orbital and atomic character from a ``PROCAR``: weights named
     ``"<element> <s/p/d/f>"`` (or ``"ion<i> ..."`` without POSCAR species),
-    each ``(bands, k points)``, normalised by the band's total. A
-    spin-orbit file's magnetisation blocks are skipped."""
+    each ``(bands, k points)``, normalised by the band's total. Supports
+    both ``ISPIN=1`` and ``ISPIN=2`` (stacking spin-up then spin-down bands);
+    a spin-orbit file's magnetisation blocks are skipped."""
     with open(path, encoding="utf-8", errors="replace") as handle:
         text = handle.read()
-    header = re.search(r"# of k-points:\s*(\d+)\s+# of bands:\s*(\d+)\s+# of ions:\s*(\d+)", text)
-    if header is None:
+    headers = list(re.finditer(
+        r"# of k-points:\s*(\d+)\s+# of bands:\s*(\d+)\s+# of ions:\s*(\d+)", text))
+    if not headers:
         raise ValueError("not a PROCAR")
-    nk, nb, nions = (int(v) for v in header.groups())
+    nk, nb, nions = (int(v) for v in headers[0].groups())
+    nspin = 2 if len(headers) >= 2 else 1
     owner = []
     for element, count in zip(species, counts):
         owner.extend([element] * count)
     while len(owner) < nions:
         owner.append(f"ion{len(owner) + 1}")
     sums = {}
+    spin_block = -1
     k_index = -1
     band_index = -1
     columns = None
@@ -634,23 +673,32 @@ def read_procar(path: str, species=(), counts=()):
     i = 0
     while i < len(lines):
         line = lines[i]
-        if line.strip().startswith("k-point"):
+        stripped = line.strip()
+        if "# of k-points:" in stripped:
+            spin_block += 1
+            k_index = -1
+            band_index = -1
+        elif stripped.startswith("k-point"):
             k_index += 1
-        elif line.strip().startswith("band"):
-            band_index = int(line.split()[1]) - 1
-        elif line.strip().startswith("ion") and band_index >= 0:
-            columns = line.split()[1:-1]
+            if k_index >= nk:
+                spin_block = min(spin_block + 1, nspin - 1)
+                k_index = 0
+        elif stripped.startswith("band"):
+            band_index = int(stripped.split()[1]) - 1
+        elif stripped.startswith("ion") and band_index >= 0 and 0 <= k_index < nk:
+            columns = stripped.split()[1:-1]
             rows = []
             for j in range(1, nions + 1):
                 rows.append([float(v) for v in lines[i + j].split()[1:-1]])
             i += nions + 1
             # the first table after "band" is the total; skip the rest
             totals = np.array(rows)
+            b_slot = max(spin_block, 0) * nb + band_index
             for ion, values in enumerate(totals):
                 for name, value in zip(columns, values):
-                    orbital = name[0]
+                    orbital = _procar_orbital_shell(name)
                     key = f"{owner[ion]} {orbital}"
-                    sums.setdefault(key, np.zeros((nb, nk)))[band_index, k_index] += value
+                    sums.setdefault(key, np.zeros((nspin * nb, nk)))[b_slot, k_index] += value
             band_index = -1
             continue
         i += 1

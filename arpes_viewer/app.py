@@ -2820,9 +2820,17 @@ def free_memory():
     which case dropping the list's reference would free nothing. Then every
     reference cycle is collected and the allocator asked to return pages.
     """
+    global current_data
     before, _ = memory_tools.process_memory()
     in_view = {id(getattr(w, "data", None)) for w in _open_viewer_windows()}
     dropped = 0
+    if current_data is not None and id(current_data) not in in_view:
+        try:
+            current_data.close()
+        except Exception:                                   # noqa: BLE001
+            pass
+        current_data = None
+        dropped += 1
     for record in loaded_items.values():
         data = record.get("memory")
         backing = record.get("backing")

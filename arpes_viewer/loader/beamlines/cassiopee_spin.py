@@ -516,8 +516,15 @@ class CassiopeeSpinLoader(Loader):
         """One entry per file; the header says which kind."""
         try:
             if path.lower().endswith(".krx"):
-                frames = read_krx(path)
-                header, n = frames[0][0], len(frames)
+                table, _ = _pointer_table(path)
+                n = len(table)
+                offset, ny, nx = (int(v) for v in table[0])
+                with open(path, "rb") as handle:
+                    handle.seek((offset + ny * nx) * 4)
+                    length = int(np.frombuffer(handle.read(4), "<i4")[0])
+                    if not 0 < length < _HEADER_LIMIT:
+                        return []
+                    header = parse_header(handle.read(length).decode("latin-1"))
             else:
                 frames = read_mbs_text(path)
                 header, n = frames[0][0], len(frames)

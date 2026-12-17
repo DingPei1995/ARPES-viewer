@@ -5304,6 +5304,9 @@ class ContourWindow(ViewerWindow):
             if started:
                 self.statusBar().showMessage("Converting to k-space...")
                 return None
+            self.statusBar().showMessage("Another operation is running.")
+            self._conversion_over()
+            return None
 
         try:
             result = work(lambda *a, **k: None)

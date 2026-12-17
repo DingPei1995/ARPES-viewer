@@ -672,8 +672,8 @@ def fit_channels(angles, energy, frame, *, half_width: int = 0, step: int = 1,
         err[index] = fit.errors.get("ef", np.nan)
         inside = lo_e < ef[index] < hi_e
         ok[index] = bool(fit.success and inside
-                         and (not np.isfinite(err[index])
-                              or err[index] < max(fit.values["resolution"], 1e-9)))
+                         and np.isfinite(err[index])
+                         and err[index] < max(fit.values["resolution"], 1e-9))
         if ok[index] and seed_model is None:
             # Walk along the detector: the next channel starts from this
             # one's answer, which is both faster and steadier than starting

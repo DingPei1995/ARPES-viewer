@@ -253,7 +253,7 @@ def build_server(workspace: Workspace = None) -> Server:
               "max_points": _int("Thin the returned numbers to about this many "
                                  "(the CSV keeps all)."),
               "save_csv": _str("Write the full curve here.")},
-             ("id", "along"), read_only=True),
+             ("id", "along")),
         Tool("get_image", "A 2-D picture of the data -- a cut, a constant-"
              "energy map, a dispersion through a map -- as PNG, the other "
              "axes averaged over ranges. Optionally saved as PNG / CSV.",
@@ -270,7 +270,7 @@ def build_server(workspace: Workspace = None) -> Server:
               "save_png": _str("Write the picture here."),
               "save_csv": _str("Write the 2-D numbers here (first row: y, "
                                "first column: x).")},
-             ("id", "x", "y"), read_only=True),
+             ("id", "x", "y")),
         # -- analysis ------------------------------------------------------------
         Tool("fit_fermi_edge", "Fit the Fermi edge (Fermi-Dirac x linear DOS, "
              "Gaussian resolution) of the EDC averaged over ranges of the "
@@ -305,7 +305,7 @@ def build_server(workspace: Workspace = None) -> Server:
              output_fermi_level_eV=None, n_k=None, name=None:
              ws.convert_cut(id, gamma_slit_deg, deflector_deg, gamma_deflector_deg,
                             azimuth_deg, energy_offset_eV, output_fermi_level_eV,
-                            n_k, name),
+                            n_k, name=name),
              {"id": _str("Dataset id (a cut)."),
               "gamma_slit_deg": _num("Slit angle of Γ."),
               "deflector_deg": _num("Deflector angle the cut was taken at."),
@@ -325,7 +325,7 @@ def build_server(workspace: Workspace = None) -> Server:
              n_kx=None, n_ky=None, name=None:
              ws.convert_map(id, gamma_deflector_deg, gamma_slit_deg, azimuth_deg,
                             energy_offset_eV, output_fermi_level_eV, n_kx, n_ky,
-                            name),
+                            name=name),
              {"id": _str("Dataset id (an angle map)."),
               "gamma_deflector_deg": _num("Deflector angle of Γ."),
               "gamma_slit_deg": _num("Slit angle of Γ."),
@@ -389,7 +389,7 @@ def build_server(workspace: Workspace = None) -> Server:
              "(the main window by default; else by part of its title).",
              viewer_screenshot,
              {"window": _str("Part of the window's title."),
-              "save_png": _str("Also save it here.")}, read_only=True),
+              "save_png": _str("Also save it here.")}),
         Tool("viewer_api_help", "The program's documented operations "
              "(L.<name>): all of them one line each, one group, or one in "
              "full. Read this before driving the program: it replaces "

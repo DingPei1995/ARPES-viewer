@@ -95,6 +95,31 @@ plus selectable deflector geometry modes and optional photon-momentum correction
     creation for `agent_bridge.json`, C-level `np.fromstring` parsing in
     `cassiopee.parse_scienta` and `bandfiles._line_chunks`, BLAS matmul in
     `WannierModel._hamiltonians`, and display caching in `_for_display`.
+  - **VASP `ISPIN=2`, job lifecycle, NaN/axis edge cases, EPS & memmap cleanup:**
+    - `crystal.bandfiles`: preserved spin-down bands in `read_eigenval()` and
+      `read_procar()` for `ISPIN=2`, added `CONTCAR` fallback, snapped tiny
+      negative fractional coordinates before `mod 1.0`, and mapped `x2-y2`/
+      `z2`/`xy`/`yz`/`xz` orbital columns to `d`.
+    - `ui.common.jobs`, `ui.viewers.windows`, `ui.panels.process`,
+      `ui.panels.kzconv`, `app.py`: called `deleteLater()` on finished job Qt
+      objects, guarded `one_at_a_time` callbacks against deleted widgets,
+      prevented busy-job synchronous HDF5 fallback on the GUI thread,
+      snapshotted `kzconv` provenance settings at submission time, and cleared
+      unreferenced `current_data` in `free_memory()`.
+    - `processing.analysis`, `momentum.kzmap`, `processing.degrid`,
+      `processing.dataops`, `spectra.curves`, `spectra.fermi`: fixed descending
+      energy axes in `shift_bins()`/`fs_correction()`, removed out-of-bounds
+      edge smearing in `arbitrary_cut()`, hardened `kzmap` (`region_edc`,
+      `fit_levels` with `hv`, `align` NaN/zero-step guards), made `degrid`
+      NaN-safe with Hermitian notch taper and `(0, 2)` empty `_fundamentals`,
+      kept all-NaN blocks as `NaN` in `compress()` and `rebin()`, and required
+      finite `ef` error in `fit_channels()`.
+    - `tools.output.export`, `agent.server`, `loader.formats.ses`,
+      `loader.beamlines.cassiopee_spin`: enforced 7-bit ASCII escaping and
+      3-char hex colors in EPS export, marked file-writing MCP tools
+      (`get_profile`, `get_image`, `viewer_screenshot`) non-read-only and
+      fixed keyword forwarding in `convert_cut_to_k`/`convert_map_to_k`, and
+      closed/avoided `np.memmap` leaks during `list_entries()`.
 
 ## 1.4 — 1.4.0 to 1.4.3, 2026-12-02 to 2026-12-17
 
