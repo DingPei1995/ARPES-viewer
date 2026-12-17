@@ -650,33 +650,38 @@ def symmetrise(values, x_axis, y_axis, *, fold: int = 1, centre=(0.0, 0.0),
 # 5. Background subtraction
 # ==========================================================================
 def shirley_background(energy, spectrum, *, iterations: int = 30,
-                       tol: float = 1e-6):
+                       tol: float = 1e-6, edge_points: int = 3):
     """The Shirley inelastic background of one spectrum.
 
     The background at each point is proportional to the total spectral
     weight above it, iterated to convergence; the standard choice for a core
     level or a valence-band EDC, and what a straight line cannot represent.
+    Endpoint levels average ``edge_points`` channels at each end so a single
+    noisy pixel cannot pin the whole curve.
     """
     energy = np.asarray(energy, dtype=float)
     spectrum = np.asarray(spectrum, dtype=float)
     order = np.argsort(energy)
     e = energy[order]
     y = np.nan_to_num(spectrum[order], nan=0.0)
-    lo, hi = float(y[0]), float(y[-1])
+    k = max(1, min(int(edge_points), max(1, y.size // 10)))
+    lo = float(np.mean(y[:k]))
+    hi = float(np.mean(y[-k:]))
     # The background has to *end* at each endpoint's own intensity: B(e0) =
-    # y[0] and B(e_last) = y[-1], rising towards whichever side carries the
+    # lo and B(e_last) = hi, rising towards whichever side carries the
     # inelastic tail. Writing it the other way round produces a curve that
     # crosses the data and is not even monotonic.
+    base = min(lo, hi)
     background = np.full(y.shape, hi)
     for _ in range(max(1, int(iterations))):
-        above = y - background
+        above = np.maximum(y - background, 0.0) if lo >= hi else (y - background)
         integral = np.concatenate(([0.0], np.cumsum(
             (above[1:] + above[:-1]) / 2.0 * np.diff(e))))
         total = integral[-1]
         if abs(total) < 1e-30:
             break
         new = hi + (lo - hi) * (1.0 - integral / total)
-        if np.max(np.abs(new - background)) < tol * max(abs(hi - lo), 1e-12):
+        if np.max(np.abs(new - background)) < tol * max(abs(hi - lo), abs(base), 1e-12):
             background = new
             break
         background = new
@@ -685,23 +690,31 @@ def shirley_background(energy, spectrum, *, iterations: int = 30,
     return out
 
 
-def tougaard_background(energy, spectrum, *, b: float = 2866.0, c: float = 1643.0):
+def tougaard_background(energy, spectrum, *, b: float = 2866.0, c: float = 1643.0,
+                        binding_energy: bool = False,
+                        subtract_baseline: bool = True, edge_points: int = 3):
     """The two-parameter Tougaard universal cross-section background.
 
     Physically better founded than Shirley for a wide energy window, and
     worth having when the spectrum runs far enough below the peak for the
     loss tail to matter. ``b`` and ``c`` are in eV^2, with the usual metal
-    values as defaults.
+    values as defaults. Set ``binding_energy=True`` for a positive binding-
+    energy axis (where inelastic losses lie at *higher* energy values).
     """
     energy = np.asarray(energy, dtype=float)
     spectrum = np.asarray(spectrum, dtype=float)
     order = np.argsort(energy)
     e = energy[order]
     y = np.nan_to_num(spectrum[order], nan=0.0)
+    k = max(1, min(int(edge_points), max(1, y.size // 10)))
+    y_base = 0.0
+    if subtract_baseline and y.size:
+        y_base = float(np.mean(y[:k])) if binding_energy else float(np.mean(y[-k:]))
+    y_sig = np.maximum(y - y_base, 0.0) if subtract_baseline else y
     step = np.gradient(e) if e.size > 1 else np.zeros_like(e)
-    loss = e[None, :] - e[:, None]
+    loss = (e[:, None] - e[None, :]) if binding_energy else (e[None, :] - e[:, None])
     kernel = np.where(loss > 0.0, b * loss / ((c + loss ** 2) ** 2), 0.0)
-    background = kernel @ (y * step)
+    background = y_base + kernel @ (y_sig * step)
     out = np.empty_like(background)
     out[order] = background
     return out

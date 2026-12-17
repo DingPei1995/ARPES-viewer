@@ -71,7 +71,8 @@ K_RADIAL_LABEL = "k from Γ (Å⁻¹)"
 # --------------------------------------------------------------------------
 def cut_directions(slit_deg, *, deflector_deg: float,
                    gamma_deflector_deg: float = 0.0,
-                   gamma_slit_deg: float = 0.0, azimuth_deg: float = 0.0):
+                   gamma_slit_deg: float = 0.0, azimuth_deg: float = 0.0,
+                   geometry: str = "polar"):
     """Unit momentum directions along the cut, with Gamma at the origin.
 
     Returns ``(along, across, unit)``: the component of each slit angle's
@@ -87,9 +88,11 @@ def cut_directions(slit_deg, *, deflector_deg: float,
     slit = np.asarray(slit_deg, dtype=float)
     if slit.size < 2:
         raise ValueError("a cut needs at least two slit angles")
-    R = origin_rotation(gamma_deflector_deg, gamma_slit_deg, azimuth_deg)
+    R = origin_rotation(gamma_deflector_deg, gamma_slit_deg, azimuth_deg,
+                        geometry=geometry)
     # theta is the (fixed) deflector angle, phi the slit axis being scanned
-    kx1, ky1 = angle_grid_to_directions([float(deflector_deg)], slit, R)
+    kx1, ky1 = angle_grid_to_directions([float(deflector_deg)], slit, R,
+                                        geometry=geometry)
     kx1, ky1 = kx1[0], ky1[0]
 
     step = np.array([kx1[-1] - kx1[0], ky1[-1] - ky1[0]], dtype=float)
@@ -106,7 +109,10 @@ def cut_directions(slit_deg, *, deflector_deg: float,
 
 def cut_momenta(slit_deg, energy_eV, *, deflector_deg: float,
                 gamma_deflector_deg: float = 0.0, gamma_slit_deg: float = 0.0,
-                azimuth_deg: float = 0.0, energy_offset_eV: float = 0.0):
+                azimuth_deg: float = 0.0, energy_offset_eV: float = 0.0,
+                geometry: str = "polar", photon_momentum: bool = False,
+                hv_eV: float = 0.0, incidence_deg: float = 45.0,
+                photon_azimuth_deg: float = 0.0):
     """``(k_par, k_perp)``, each ``(n_slit, n_energy)`` in A^-1.
 
     ``k_par`` is measured from Gamma's projection onto the cut -- it is the
@@ -114,13 +120,23 @@ def cut_momenta(slit_deg, energy_eV, *, deflector_deg: float,
     Gamma, so its zero is the point of the cut closest to Gamma with no
     extra bookkeeping.
     """
-    along, across, _unit = cut_directions(
+    from arpes_viewer.tools.momentum.kspace import photon_momentum_inplane
+
+    along, across, unit = cut_directions(
         slit_deg, deflector_deg=deflector_deg,
         gamma_deflector_deg=gamma_deflector_deg,
-        gamma_slit_deg=gamma_slit_deg, azimuth_deg=azimuth_deg)
+        gamma_slit_deg=gamma_slit_deg, azimuth_deg=azimuth_deg,
+        geometry=geometry)
     energy = np.asarray(energy_eV, dtype=float) + float(energy_offset_eV)
     k0 = k0_of_energy(energy)
-    return along[:, None] * k0[None, :], across[:, None] * k0[None, :]
+    k_par = along[:, None] * k0[None, :]
+    k_perp = across[:, None] * k0[None, :]
+    if photon_momentum and float(hv_eV or 0.0) > 0.0:
+        dkx, dky = photon_momentum_inplane(hv_eV, incidence_deg, photon_azimuth_deg)
+        across_unit = np.array([-unit[1], unit[0]])
+        k_par = k_par - (dkx * unit[0] + dky * unit[1])
+        k_perp = k_perp - (dkx * across_unit[0] + dky * across_unit[1])
+    return k_par, k_perp
 
 
 def _signed_radius(k_par, k_perp):
@@ -174,7 +190,9 @@ def convert_cut(slit_deg, energy_eV, value, *, deflector_deg: float,
                 gamma_deflector_deg: float = 0.0, gamma_slit_deg: float = 0.0,
                 azimuth_deg: float = 0.0, energy_offset_eV: float = 0.0,
                 n_k: int = 200, n_energy: int = None, radial: bool = False,
-                trim: bool = False):
+                trim: bool = False, geometry: str = "polar",
+                photon_momentum: bool = False, hv_eV: float = 0.0,
+                incidence_deg: float = 45.0, photon_azimuth_deg: float = 0.0):
     """Convert one Cut from (angle, E) to (k, E).
 
     ``value`` is ``(n_slit, n_energy)``, matching this program's Cut layout.
@@ -197,6 +215,8 @@ def convert_cut(slit_deg, energy_eV, value, *, deflector_deg: float,
     across the energy window, and how much of the output was actually
     measured.
     """
+    from arpes_viewer.tools.momentum.kspace import photon_momentum_inplane
+
     slit = np.asarray(slit_deg, dtype=float)
     energy = np.asarray(energy_eV, dtype=float) + float(energy_offset_eV)
     values = np.asarray(value, dtype=float)
@@ -209,10 +229,11 @@ def convert_cut(slit_deg, energy_eV, value, *, deflector_deg: float,
 
     values, energy = _resample_energy(values, energy, n_energy)
 
-    geometry = dict(deflector_deg=deflector_deg,
-                    gamma_deflector_deg=gamma_deflector_deg,
-                    gamma_slit_deg=gamma_slit_deg, azimuth_deg=azimuth_deg)
-    along, across, unit = cut_directions(slit, **geometry)
+    geom_kw = dict(deflector_deg=deflector_deg,
+                   gamma_deflector_deg=gamma_deflector_deg,
+                   gamma_slit_deg=gamma_slit_deg, azimuth_deg=azimuth_deg,
+                   geometry=geometry)
+    along, across, unit = cut_directions(slit, **geom_kw)
     k0 = k0_of_energy(energy)
     if not np.all(k0 > 0):
         # The usual cause is an axis already shifted to E - E_F: every row at
@@ -226,6 +247,11 @@ def convert_cut(slit_deg, energy_eV, value, *, deflector_deg: float,
 
     k_par = along[:, None] * k0[None, :]
     k_perp = across[:, None] * k0[None, :]
+    if photon_momentum and float(hv_eV or 0.0) > 0.0:
+        dkx, dky = photon_momentum_inplane(hv_eV, incidence_deg, photon_azimuth_deg)
+        across_unit = np.array([-unit[1], unit[0]])
+        k_par = k_par - (dkx * unit[0] + dky * unit[1])
+        k_perp = k_perp - (dkx * across_unit[0] + dky * across_unit[1])
 
     # k_parallel is monotonic in the slit angle for any sane angular range;
     # if it ever is not, a 1-D interpolation per energy row is the wrong
@@ -256,8 +282,13 @@ def convert_cut(slit_deg, energy_eV, value, *, deflector_deg: float,
             lo = float(np.nanmin(np.where(neg_mask, -radius, radius)))
             hi = float(np.nanmax(np.where(pos_mask, radius, -radius)))
     else:
-        lo, hi = cut_extent(slit, energy, radial=False, trim=trim,
-                            energy_offset_eV=0.0, **geometry)
+        if trim:
+            lo = float(np.max(np.min(k_par, axis=0)))
+            hi = float(np.min(np.max(k_par, axis=0)))
+            if not (hi > lo):
+                lo, hi = float(k_par.min()), float(k_par.max())
+        else:
+            lo, hi = float(k_par.min()), float(k_par.max())
     if not (hi > lo):
         raise ValueError("the cut covers no k range with these settings")
     k_axis = np.linspace(lo, hi, int(n_k))

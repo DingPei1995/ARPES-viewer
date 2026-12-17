@@ -290,6 +290,20 @@ class KzConversionDialog(QDialog):
         form.addRow(self._row(self.theta_correct, self.theta_position))
         self.theta_correct.toggled.connect(self.theta_position.setEnabled)
         self.theta_correct.toggled.connect(self.refresh)
+
+        self.photon_momentum = QCheckBox("Photon momentum")
+        self.photon_momentum.setChecked(False)
+        self.photon_momentum.setToolTip(
+            "Off by default. When ticked, adds the out-of-plane photon "
+            "momentum k_hv * cos(incidence) to k_z (matters at high photon "
+            "energies / soft X-rays).")
+        self.incidence_deg = self._spin(45.0, 0.0, 89.9, 1.0, "°")
+        self.incidence_deg.setEnabled(False)
+        self.incidence_deg.setToolTip(
+            "Photon beam incidence angle measured from the sample surface normal.")
+        form.addRow(self._row(self.photon_momentum, self.incidence_deg))
+        self.photon_momentum.toggled.connect(self.incidence_deg.setEnabled)
+        self.photon_momentum.toggled.connect(self.refresh)
         column.addWidget(geometry)
 
         grid = QGroupBox("Output grid")
@@ -324,8 +338,8 @@ class KzConversionDialog(QDialog):
 
         for box in (self.inner_potential, self.effective_mass,
                     self.work_function, self.angle_offset,
-                    self.theta_position, self.preview_energy, self.n_kz,
-                    self.n_kpar):
+                    self.theta_position, self.incidence_deg,
+                    self.preview_energy, self.n_kz, self.n_kpar):
             box.valueChanged.connect(self.refresh)
         self.calibrate_hv.toggled.connect(self.refresh)
         return holder
@@ -575,7 +589,9 @@ class KzConversionDialog(QDialog):
             effective_mass=float(self.effective_mass.value()),
             angle_offset=float(self.angle_offset.value()),
             theta_position=(float(self.theta_position.value())
-                            if self.theta_correct.isChecked() else 0.0))
+                            if self.theta_correct.isChecked() else 0.0),
+            photon_momentum=bool(self.photon_momentum.isChecked()),
+            incidence_deg=float(self.incidence_deg.value()))
 
     # -- the grid, Γ, the slider ------------------------------------------
     def default_grid(self):

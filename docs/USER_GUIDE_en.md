@@ -1281,6 +1281,13 @@ new `k-map` row in the list.
   ticked, it is added to the energy axis before converting, for an axis
   that is not a true kinetic energy (ticked and filled in automatically for
   a map on E − E_F).
+- **Deflector mode**: choose between **Polar (default)** (mechanical polar
+  rotation about the slit axis), **Scienta DA30** (radial electrostatic
+  deflector), and **MBS deflector** (available in both Map and Cut k
+  conversions).
+- **Photon momentum** (off by default): subtracts the photon momentum
+  contribution using the photon energy hν and incidence angle (also
+  available in Cut and k_z conversions).
 - The settings start from the last conversion of a map of the same size, so
   a second map of a series needs no retyping.
 

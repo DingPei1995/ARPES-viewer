@@ -1377,6 +1377,12 @@ résultat est une nouvelle ligne `k-map` dans la liste.
   Fermi : cochée, elle est ajoutée à l'axe en énergie avant la conversion,
   pour un axe qui n'est pas une vraie énergie cinétique (cochée et remplie
   automatiquement pour une carte en E − E_F).
+- **Deflector mode** : choix entre **Polar (default)** (rotation polaire
+  mécanique), **Scienta DA30** (déflecteur électrostatique radial) et
+  **MBS deflector** (disponible pour les cartes et les coupes).
+- **Photon momentum** (décochée par défaut) : retranche l'impulsion du
+  photon selon hν et l'angle d'incidence (également disponible pour les
+  coupes et la conversion k_z).
 - Les réglages partent de la dernière conversion d'une carte de même
   taille : une deuxième carte d'une série n'a rien à ressaisir.
 

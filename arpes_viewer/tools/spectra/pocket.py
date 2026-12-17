@@ -568,11 +568,13 @@ class PocketSeries:
         ``hbar k_F / m_c`` with ``k_F`` the radius of the circle of the
         area at E_F."""
         mass, mass_error = self.mass()
-        area, _error = self.area_at_ef()
+        area, area_error = self.area_at_ef()
         if not np.isfinite(mass) or mass == 0 or not area > 0:
             return float("nan"), float("nan")
         velocity = 2.0 * HBAR2_OVER_2M * np.sqrt(area / np.pi) / abs(mass)
-        return float(velocity), float(velocity * abs(mass_error / mass))
+        rel_m = abs(mass_error / mass) if np.isfinite(mass_error) else 0.0
+        rel_a = abs(area_error / (2.0 * area)) if np.isfinite(area_error) else 0.0
+        return float(velocity), float(velocity * np.hypot(rel_m, rel_a))
 
 
 def series(values, axes, centre, energies, r_min: float, r_max: float, *,

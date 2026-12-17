@@ -2574,6 +2574,62 @@ class KConversionDialog(QDialog):
             "Precision the converted cube is stored in. The interpolation "
             "itself is always done in double precision.")
         form.addRow("Output precision", self.precision_combo)
+
+        # 3-way angle geometry mode: default "polar" matches existing code
+        self.geom_polar = QRadioButton("Polar (default)")
+        self.geom_da30 = QRadioButton("Scienta DA30")
+        self.geom_mbs = QRadioButton("MBS deflector")
+        self.geom_polar.setChecked(True)
+        self.geom_polar.setToolTip(
+            "Mechanical polar rotation about the slit axis: "
+            "kx = k0 sin(θ) cos(φ), ky = k0 sin(φ) (existing default).")
+        self.geom_da30.setToolTip(
+            "Scienta DA30 radial electrostatic deflector (Ishida & Shin, RSI 89, 043903): "
+            "symmetric total polar angle α = sqrt(θ² + φ²).")
+        self.geom_mbs.setToolTip(
+            "MBS deflector mode (currently uses polar mapping pending "
+            "local MBS LabVIEW lens-table calibration).")
+        geom_row = QWidget()
+        geom_box = QHBoxLayout(geom_row)
+        geom_box.setContentsMargins(0, 0, 0, 0)
+        for btn in (self.geom_polar, self.geom_da30, self.geom_mbs):
+            geom_box.addWidget(btn)
+        geom_box.addStretch(1)
+        form.addRow("Deflector mode", geom_row)
+
+        # Optional photon momentum correction (off by default)
+        self.photon_mom_check = QCheckBox("Photon momentum")
+        self.photon_mom_check.setChecked(False)
+        self.photon_mom_check.setToolTip(
+            "Off by default. Subtract the in-plane photon momentum "
+            "k_hv * sin(incidence) = (hv / 1973.27) * sin(incidence) "
+            "(matters at high photon energies / soft X-rays).")
+        self.hv_box = QDoubleSpinBox()
+        self.hv_box.setRange(0.0, 20000.0)
+        self.hv_box.setDecimals(2)
+        self.hv_box.setSuffix(" eV")
+        self.hv_box.setValue(self._photon_energy_from_file())
+        self.hv_box.setEnabled(False)
+        self.incidence_box = QDoubleSpinBox()
+        self.incidence_box.setRange(0.0, 89.9)
+        self.incidence_box.setDecimals(1)
+        self.incidence_box.setSuffix("°")
+        self.incidence_box.setValue(45.0)
+        self.incidence_box.setEnabled(False)
+        self.incidence_box.setToolTip("Photon incidence angle from surface normal.")
+        ph_row = QWidget()
+        ph_box = QHBoxLayout(ph_row)
+        ph_box.setContentsMargins(0, 0, 0, 0)
+        ph_box.addWidget(self.photon_mom_check)
+        ph_box.addWidget(QLabel("hν"))
+        ph_box.addWidget(self.hv_box)
+        ph_box.addWidget(QLabel("inc."))
+        ph_box.addWidget(self.incidence_box)
+        ph_box.addStretch(1)
+        form.addRow("", ph_row)
+        self.photon_mom_check.toggled.connect(self.hv_box.setEnabled)
+        self.photon_mom_check.toggled.connect(self.incidence_box.setEnabled)
+
         precision_note = QLabel(
             "float16 keeps about 3 significant digits (0.05 % steps), far "
             "finer than the counting noise of any measured point, so "
@@ -2588,14 +2644,17 @@ class KConversionDialog(QDialog):
 
         for radio in (self.by_count, self.by_resolution):
             radio.toggled.connect(self._update_grid_mode)
+        for radio in (self.geom_polar, self.geom_da30, self.geom_mbs):
+            radio.toggled.connect(self._sync_grid)
         # The origin, rotation and energy offset move the k range, and with it
         # the spacing a given number of points works out to.
         for box in (self.dkx_box, self.dky_box, self.de_box,
                     self.nkx_box, self.nky_box, self.ne_box,
                     self.theta_box, self.phi_box, self.azimuth_box,
-                    self.energy_offset_box):
+                    self.energy_offset_box, self.hv_box, self.incidence_box):
             box.valueChanged.connect(self._sync_grid)
         self.energy_offset_check.toggled.connect(self._sync_grid)
+        self.photon_mom_check.toggled.connect(self._sync_grid)
         self._update_grid_mode()
 
         self.note = QLabel("")
@@ -2622,6 +2681,23 @@ class KConversionDialog(QDialog):
     #: the key the settings are remembered under (tools.runtime.remembered)
     REMEMBERED = "map_k_conversion"
 
+    def _photon_energy_from_file(self) -> float:
+        info = getattr(getattr(self.contour, "data", None), "scan", None)
+        info = getattr(info, "info", None) or {}
+        for key in ("photon_energy_eV", "photon_energy", "hv", "MBS.hv",
+                    "antares.photon_energy_eV", "cassiopee.photon_energy_eV"):
+            val = info.get(key)
+            if isinstance(val, (int, float)) and np.isfinite(val) and val > 0:
+                return float(val)
+        return 0.0
+
+    def selected_geometry(self) -> str:
+        if self.geom_da30.isChecked():
+            return "da30"
+        if self.geom_mbs.isChecked():
+            return "mbs"
+        return "polar"
+
     def _shape(self):
         contour = self.contour
         return (len(contour.angle_defl), len(contour.angle_slit), len(contour.E))
@@ -2636,7 +2712,10 @@ class KConversionDialog(QDialog):
                 "nkx": self.nkx_box.value(), "nky": self.nky_box.value(),
                 "ne": self.ne_box.value(), "dkx": self.dkx_box.value(),
                 "dky": self.dky_box.value(), "de": self.de_box.value(),
-                "precision": self.precision_combo.currentData()}
+                "precision": self.precision_combo.currentData(),
+                "geometry": self.selected_geometry(),
+                "photon_momentum": self.photon_mom_check.isChecked(),
+                "incidence_deg": self.incidence_box.value()}
 
     def restore(self, settings: dict):
         """Fill the boxes from remembered settings (see
@@ -2644,7 +2723,8 @@ class KConversionDialog(QDialog):
         boxes = {"theta": self.theta_box, "phi": self.phi_box,
                  "azimuth": self.azimuth_box, "nkx": self.nkx_box,
                  "nky": self.nky_box, "ne": self.ne_box, "dkx": self.dkx_box,
-                 "dky": self.dky_box, "de": self.de_box}
+                 "dky": self.dky_box, "de": self.de_box,
+                 "incidence_deg": self.incidence_box}
         for name, box in boxes.items():
             if name in settings:
                 box.blockSignals(True)
@@ -2652,6 +2732,11 @@ class KConversionDialog(QDialog):
                 box.blockSignals(False)
         if "by_count" in settings:
             (self.by_count if settings["by_count"] else self.by_resolution).setChecked(True)
+        geom = settings.get("geometry", "polar")
+        {"polar": self.geom_polar, "da30": self.geom_da30,
+         "mbs": self.geom_mbs}.get(geom, self.geom_polar).setChecked(True)
+        if "photon_momentum" in settings:
+            self.photon_mom_check.setChecked(bool(settings["photon_momentum"]))
         index = self.precision_combo.findData(settings.get("precision"))
         if index >= 0:
             self.precision_combo.setCurrentIndex(index)
@@ -2720,7 +2805,11 @@ class KConversionDialog(QDialog):
                             theta_offset_deg=self.theta_box.value(),
                             phi_offset_deg=self.phi_box.value(),
                             azimuth_deg=self.azimuth_box.value(),
-                            energy_offset_eV=self.energy_rows.offset())
+                            energy_offset_eV=self.energy_rows.offset(),
+                            geometry=self.selected_geometry(),
+                            photon_momentum=self.photon_mom_check.isChecked(),
+                            hv_eV=self.hv_box.value(),
+                            incidence_deg=self.incidence_box.value())
         except Exception:
             return None
 
@@ -2923,6 +3012,10 @@ class KConversionDialog(QDialog):
             "n_ky": n_ky,
             "n_energy": n_energy,
             "precision": self.precision_combo.currentData(),
+            "geometry": self.selected_geometry(),
+            "photon_momentum": self.photon_mom_check.isChecked(),
+            "hv_eV": self.hv_box.value(),
+            "incidence_deg": self.incidence_box.value(),
         }
 
     def closeEvent(self, event):
@@ -6619,6 +6712,57 @@ class CutKConversionDialog(QDialog):
             "on, the output is cut back to the range all of them share.")
         out.addRow("", self.trim_box)
 
+        # 3-way angle geometry mode: default "polar" matches existing code
+        self.geom_polar = QRadioButton("Polar (default)")
+        self.geom_da30 = QRadioButton("Scienta DA30")
+        self.geom_mbs = QRadioButton("MBS deflector")
+        self.geom_polar.setChecked(True)
+        self.geom_polar.setToolTip(
+            "Mechanical polar rotation about the slit axis (existing default).")
+        self.geom_da30.setToolTip(
+            "Scienta DA30 radial electrostatic deflector (Ishida & Shin, RSI 89, 043903).")
+        self.geom_mbs.setToolTip(
+            "MBS deflector mode (currently uses polar mapping pending "
+            "local MBS LabVIEW lens-table calibration).")
+        geom_row = QWidget()
+        geom_box = QHBoxLayout(geom_row)
+        geom_box.setContentsMargins(0, 0, 0, 0)
+        for btn in (self.geom_polar, self.geom_da30, self.geom_mbs):
+            geom_box.addWidget(btn)
+        geom_box.addStretch(1)
+        out.addRow("Deflector mode", geom_row)
+
+        # Optional photon momentum correction (off by default)
+        self.photon_mom_check = QCheckBox("Photon momentum")
+        self.photon_mom_check.setChecked(False)
+        self.photon_mom_check.setToolTip(
+            "Off by default. Subtract the in-plane photon momentum "
+            "k_hv * sin(incidence) = (hv / 1973.27) * sin(incidence).")
+        self.hv_box = QDoubleSpinBox()
+        self.hv_box.setRange(0.0, 20000.0)
+        self.hv_box.setDecimals(2)
+        self.hv_box.setSuffix(" eV")
+        self.hv_box.setValue(self._photon_energy_from_file())
+        self.hv_box.setEnabled(False)
+        self.incidence_box = QDoubleSpinBox()
+        self.incidence_box.setRange(0.0, 89.9)
+        self.incidence_box.setDecimals(1)
+        self.incidence_box.setSuffix("°")
+        self.incidence_box.setValue(45.0)
+        self.incidence_box.setEnabled(False)
+        ph_row = QWidget()
+        ph_box = QHBoxLayout(ph_row)
+        ph_box.setContentsMargins(0, 0, 0, 0)
+        ph_box.addWidget(self.photon_mom_check)
+        ph_box.addWidget(QLabel("hν"))
+        ph_box.addWidget(self.hv_box)
+        ph_box.addWidget(QLabel("inc."))
+        ph_box.addWidget(self.incidence_box)
+        ph_box.addStretch(1)
+        out.addRow("", ph_row)
+        self.photon_mom_check.toggled.connect(self.hv_box.setEnabled)
+        self.photon_mom_check.toggled.connect(self.incidence_box.setEnabled)
+
         # Only for a setting that defines no grid at all; the values
         # themselves are in the boxes.
         self.grid_note = QLabel("")
@@ -6641,16 +6785,19 @@ class CutKConversionDialog(QDialog):
         # down for.
         buttons.setContentsMargins(8, 4, 8, 8)
         outer.addWidget(buttons)
-        self.resize(self.sizeHint().width() + 40, 700)
+        self.resize(self.sizeHint().width() + 40, 740)
 
         for radio in (self.by_count, self.by_resolution):
             radio.toggled.connect(self._update_grid_mode)
+        for radio in (self.geom_polar, self.geom_da30, self.geom_mbs):
+            radio.toggled.connect(self._refresh)
         for box in (self.gamma_defl, self.gamma_slit, self.azimuth_box,
                     self.deflector_box, self.energy_offset_box,
-                    self.nk_box, self.ne_box, self.dk_box, self.de_box):
+                    self.nk_box, self.ne_box, self.dk_box, self.de_box,
+                    self.hv_box, self.incidence_box):
             box.valueChanged.connect(self._refresh)
         for box in (self.radial_box, self.trim_box, self.advanced,
-                    self.energy_offset_check):
+                    self.energy_offset_check, self.photon_mom_check):
             box.toggled.connect(self._refresh)
 
         # Γ's slit angle as a line on the cut, both ways: drag it, or type.
@@ -6672,6 +6819,23 @@ class CutKConversionDialog(QDialog):
         if self.restored:
             self.restore(self.restored)
         self._update_grid_mode()
+
+    def _photon_energy_from_file(self) -> float:
+        info = getattr(getattr(self.window_, "data", None), "scan", None)
+        info = getattr(info, "info", None) or {}
+        for key in ("photon_energy_eV", "photon_energy", "hv", "MBS.hv",
+                    "antares.photon_energy_eV", "cassiopee.photon_energy_eV"):
+            val = info.get(key)
+            if isinstance(val, (int, float)) and np.isfinite(val) and val > 0:
+                return float(val)
+        return 0.0
+
+    def selected_geometry(self) -> str:
+        if self.geom_da30.isChecked():
+            return "da30"
+        if self.geom_mbs.isChecked():
+            return "mbs"
+        return "polar"
 
     # -- the line on the cut ---------------------------------------------------
     def _line_moved(self, *_):
@@ -6710,12 +6874,16 @@ class CutKConversionDialog(QDialog):
                 "trim": self.trim_box.isChecked(),
                 "by_count": self.by_count.isChecked(),
                 "nk": self.nk_box.value(), "ne": self.ne_box.value(),
-                "dk": self.dk_box.value(), "de": self.de_box.value()}
+                "dk": self.dk_box.value(), "de": self.de_box.value(),
+                "geometry": self.selected_geometry(),
+                "photon_momentum": self.photon_mom_check.isChecked(),
+                "incidence_deg": self.incidence_box.value()}
 
     def restore(self, settings: dict):
         boxes = {"gamma_slit": self.gamma_slit, "gamma_defl": self.gamma_defl,
                  "azimuth": self.azimuth_box, "nk": self.nk_box,
-                 "ne": self.ne_box, "dk": self.dk_box, "de": self.de_box}
+                 "ne": self.ne_box, "dk": self.dk_box, "de": self.de_box,
+                 "incidence_deg": self.incidence_box}
         for name, box in boxes.items():
             if name in settings:
                 box.blockSignals(True)
@@ -6723,9 +6891,13 @@ class CutKConversionDialog(QDialog):
                 box.blockSignals(False)
         self._slit_typed(self.gamma_slit.value())
         for name, box in (("advanced", self.advanced), ("radial", self.radial_box),
-                          ("trim", self.trim_box)):
+                          ("trim", self.trim_box),
+                          ("photon_momentum", self.photon_mom_check)):
             if name in settings:
                 box.setChecked(bool(settings[name]))
+        geom = settings.get("geometry", "polar")
+        {"polar": self.geom_polar, "da30": self.geom_da30,
+         "mbs": self.geom_mbs}.get(geom, self.geom_polar).setChecked(True)
         if "by_count" in settings:
             (self.by_count if settings["by_count"] else self.by_resolution).setChecked(True)
         self.source_note.setText("Settings from the last conversion of a cut "
@@ -6878,6 +7050,10 @@ class CutKConversionDialog(QDialog):
             "gamma_slit_deg": self.gamma_slit.value(),
             "azimuth_deg": self.azimuth_box.value() if advanced else 0.0,
             "energy_offset_eV": self.energy_rows.offset(),
+            "geometry": self.selected_geometry(),
+            "photon_momentum": self.photon_mom_check.isChecked(),
+            "hv_eV": self.hv_box.value(),
+            "incidence_deg": self.incidence_box.value(),
         }
 
     def k_extent(self):

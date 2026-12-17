@@ -61,17 +61,22 @@ BACKGROUNDS = ("none", "constant", "linear", "shirley")
 # Line shapes
 # ==========================================================================
 def peak_profile(shape: str, x, centre: float, width: float,
-                 resolution: float = 0.0):
+                 resolution: float = 0.0, gaussian_width: float = 0.0):
     """One unit-height peak. ``width`` is the FWHM throughout.
 
     FWHM, never the half width: ``fit_MDC_demo`` uses the half width in its
     Lorentzian and draws its width handle at +/- that, so a width carried
     from there to anywhere else is wrong by a factor of two. One convention,
     stated once.
+
+    For ``shape == "voigt"``, ``gaussian_width`` gives an optional intrinsic
+    (inhomogeneous) Gaussian FWHM that adds in quadrature with the
+    instrumental ``resolution``.
     """
     x = np.asarray(x, dtype=float)
     width = max(abs(float(width)), 1e-12)
     resolution = max(float(resolution), 0.0)
+    g_int = max(float(gaussian_width), 0.0)
 
     if shape == "gaussian":
         full = float(np.hypot(width, resolution))
@@ -81,11 +86,14 @@ def peak_profile(shape: str, x, centre: float, width: float,
         half = width / 2.0
         return half ** 2 / ((x - centre) ** 2 + half ** 2)
 
-    # Voigt: the true profile from the Faddeeva function, parameterised the
-    # way an ARPES measurement constrains it. The Gaussian width is the
-    # instrument resolution, known in meV; the Lorentzian width is the
-    # unknown being fitted.
-    sigma = max(resolution, 1e-12) / SIGMA_TO_FWHM
+    # Voigt: the true profile from the Faddeeva function. The Gaussian width
+    # combines instrumental resolution and (for "voigt") any intrinsic Gaussian
+    # broadening in quadrature; the Lorentzian width is ``width``.
+    g_fwhm = float(np.hypot(resolution, g_int)) if shape == "voigt" else resolution
+    if g_fwhm <= 0:
+        half = width / 2.0
+        return half ** 2 / ((x - centre) ** 2 + half ** 2)
+    sigma = max(g_fwhm, 1e-12) / SIGMA_TO_FWHM
     gamma = width / 2.0
     scale = sigma * np.sqrt(2.0)
     profile = np.real(wofz(((x - centre) + 1j * gamma) / scale))
@@ -502,19 +510,22 @@ def fit_line(x, y, bands, settings: FitSettings, *, guesses=None,
                    float(settings.temperature))
 
 
-def _area_factor(shape: str, width: float, resolution: float) -> float:
+def _area_factor(shape: str, width: float, resolution: float,
+                 gaussian_width: float = 0.0) -> float:
     """Exact integral of a unit-height peak of this shape and width."""
     width = max(abs(float(width)), 1e-12)
     resolution = max(float(resolution), 0.0)
+    g_int = max(float(gaussian_width), 0.0)
     if shape == "gaussian":
         full = float(np.hypot(width, resolution))
         return full * np.sqrt(np.pi / (4.0 * np.log(2.0)))
-    if resolution <= 0:
+    g_fwhm = float(np.hypot(resolution, g_int)) if shape == "voigt" else resolution
+    if g_fwhm <= 0:
         return float(np.pi * width / 2.0)
     # Exact integral of peak_profile (Voigt normalized to unit peak height):
     # int Re[w((x + i*gamma)/(sigma*sqrt(2)))] dx = sigma * sqrt(2*pi),
     # divided by the peak value Re[w(i*gamma/(sigma*sqrt(2)))].
-    sigma = max(resolution, 1e-12) / SIGMA_TO_FWHM
+    sigma = max(g_fwhm, 1e-12) / SIGMA_TO_FWHM
     gamma = width / 2.0
     peak = float(np.real(wofz(1j * gamma / (sigma * np.sqrt(2.0)))))
     return float(sigma * np.sqrt(2.0 * np.pi) / max(peak, 1e-30))

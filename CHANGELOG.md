@@ -15,9 +15,18 @@ file is the record of how it got that way.
 ## 1.5.0 — 2026-12-17
 
 A comprehensive physics, numerical-accuracy, concurrency, and performance pass
-across the crystal, spectral, momentum, processing, loader, and viewer modules
-(deflector vs. polar-manipulator geometry in `kspace.py` held for discussion).
+across the crystal, spectral, momentum, processing, loader, and viewer modules,
+plus selectable deflector geometry modes and optional photon-momentum correction.
 
+- **Momentum conversion geometry & photon-momentum correction:**
+  - `momentum.kspace`, `momentum.cutk`, Map/Cut k-conversion dialogs, and
+    `live.py`/`workspace.py`: added a 3-way **Deflector mode** selector
+    (`Polar (default)`, `Scienta DA30` radial electrostatic deflector per
+    Ishida & Shin RSI 89, 043903, and `MBS deflector` placeholder pending
+    local MBS LabVIEW lens-table calibration).
+  - `momentum.kspace`, `momentum.cutk`, `momentum.kzconv`, and all three
+    k-conversion dialogs: added an optional **Photon momentum** checkbox
+    (off by default) with photon energy and incidence angle controls.
 - **Crystal, Brillouin-zone & band-comparison physics fixes:**
   - `crystal.bz2d.reciprocal_vectors_2d`: reversed the cross products so the
     2-D reciprocal basis satisfies `a_i · b_j = +2π δ_ij`.
@@ -46,7 +55,8 @@ across the crystal, spectral, momentum, processing, loader, and viewer modules
     endpoint has no real `k_z`.
   - `spectra.peaks`: fixed peak area calculation when `fermi=True` (using
     pre-convolution area factor), added Fermi cutoff to `LineFit.component()`,
-    and replaced numerical `np.trapezoid` in `_area_factor` with the exact
+    added optional intrinsic `gaussian_width` to `"voigt"` profiles, and
+    replaced numerical `np.trapezoid` in `_area_factor` with the exact
     closed-form Voigt integral via `wofz` (also restoring NumPy 1.x support).
   - `spectra.dispersion.self_energy`: replaced Gaussian quadrature subtraction
     with Olivero–Longbothum Voigt deconvolution and Jacobian error propagation
@@ -55,8 +65,14 @@ across the crystal, spectral, momentum, processing, loader, and viewer modules
   - `spectra.fermi`: switch `fermi_edge_model()` to direct Gaussian quadrature
     when `kT > sigma`, include instrumental resolution in `divide_fermi()`
     cutoff, and clarify `thermal_width` docstring.
-  - `spectra.corelevel_table`: corrected inverted spin-orbit doublets for
-    `Na 2p` and `Co 3p`.
+  - `spectra.corelevel` & `corelevel_table`: corrected inverted spin-orbit
+    doublets for `Na 2p` and `Co 3p`, incorporated `DOUBLET_RATIO` in doublet
+    partner scoring, respected `chemical_states` in higher-order lines, and
+    used the fitted kinetic Fermi level for Auger lines.
+  - `spectra.spin` & `spectra.pocket`: replaced the small-`P` instrumental
+    asymmetry approximation with exact `tanh((L+ - L-)/4)` averaged across all
+    magnetisation pairs, and propagated `area_error` into
+    `PocketSeries.fermi_velocity()`.
 - **Signal processing, loaders, concurrency & UI fixes:**
   - `processing.process`: clamp Savitzky–Golay windows down on even-length
     axes (preventing `ValueError`), respect descending axis sign for odd-order

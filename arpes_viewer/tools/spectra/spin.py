@@ -351,21 +351,37 @@ def analyse(x, counts, channels, axis: str, *, sherman: float = DEFAULT_SHERMAN,
     # -- per-setting asymmetries and the instrumental one -------------------
     pair_list = pairs(channels, axis)
     pair_asym = {}
+    pair_logs = {}
     signs = {}
     for setting, p, m in pair_list:
         Lp, sLp = _log_ratio(counts[:, [p.index]], counts[:, [m.index]])
         Ap = np.tanh(Lp / 2.0)
         pair_asym[setting] = (Ap, 0.5 * (1 - Ap ** 2) * sLp)
+        pair_logs[setting] = (Lp, sLp)
         signs[setting] = p.magnet_sign
     instrumental = None
     plus_arr = [s for s in pair_asym if signs[s] == 1]
     minus_arr = [s for s in pair_asym if signs[s] == -1]
     if plus_arr and minus_arr:
-        a1, s1 = pair_asym[plus_arr[0]]
-        a2, s2 = pair_asym[minus_arr[0]]
-        eps = (a1 - a2) / 2.0
-        s_eps = 0.5 * np.sqrt(s1 ** 2 + s2 ** 2)
-        good = np.isfinite(eps) & (s_eps > 0)
+        def _combine_logs(keys):
+            num = np.zeros_like(L)
+            den = np.zeros_like(L)
+            for k in keys:
+                lk, slk = pair_logs[k]
+                ok = np.isfinite(lk) & np.isfinite(slk) & (slk > 0)
+                wk = np.where(ok, 1.0 / np.where(ok, slk ** 2, 1.0), 0.0)
+                num += wk * np.where(ok, lk, 0.0)
+                den += wk
+            with np.errstate(invalid="ignore", divide="ignore"):
+                return (np.where(den > 0, num / den, np.nan),
+                        np.where(den > 0, np.sqrt(1.0 / den), np.nan))
+
+        L_pos, sL_pos = _combine_logs(plus_arr)
+        L_neg, sL_neg = _combine_logs(minus_arr)
+        # Exact inversion of L+ = L_eps + L_P, L- = -L_eps + L_P (no small-P bias)
+        eps = np.tanh((L_pos - L_neg) / 4.0)
+        s_eps = 0.25 * (1.0 - eps ** 2) * np.sqrt(sL_pos ** 2 + sL_neg ** 2)
+        good = np.isfinite(eps) & np.isfinite(s_eps) & (s_eps > 0)
         if good.any():
             w = 1.0 / s_eps[good] ** 2
             instrumental = (float(np.sum(w * eps[good]) / np.sum(w)),

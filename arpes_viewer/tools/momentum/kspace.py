@@ -71,6 +71,34 @@ _ME = 9.109534e-31
 _H = 6.626176e-34
 K0_PER_SQRT_EV = np.sqrt(2.0 * _ME * _CE) * 2.0 * np.pi / _H / 1e10  # ~0.5123
 
+# 1 / (hbar * c) in A^-1 / eV (CODATA 2018): k_hv = hv[eV] * K_PHOTON_PER_EV
+K_PHOTON_PER_EV = 1.0 / 1973.269804
+
+#: Supported angle-to-momentum geometries:
+#: - "polar": mechanical polar rotation about the slit axis (default, existing behaviour)
+#: - "da30": Scienta DA30 radial electrostatic deflector (Ishida & Shin, RSI 89, 043903)
+#: - "mbs": MBS deflector mode (uses polar mapping pending LabVIEW lens-table confirmation)
+GEOMETRIES = ("polar", "da30", "mbs")
+
+
+def _check_geometry(geometry: str) -> str:
+    g = str(geometry or "polar").strip().lower()
+    if g not in GEOMETRIES:
+        raise ValueError(f"unknown geometry {geometry!r}; expected one of {GEOMETRIES}")
+    return g
+
+
+def photon_momentum_inplane(hv_eV: float, incidence_deg: float = 45.0,
+                            photon_azimuth_deg: float = 0.0):
+    """In-plane photon momentum ``(dkx, dky)`` in A^-1 for a beam of energy
+    ``hv_eV`` incident at ``incidence_deg`` from the surface normal."""
+    hv = float(hv_eV or 0.0)
+    if hv <= 0.0:
+        return 0.0, 0.0
+    k_par = K_PHOTON_PER_EV * hv * np.sin(np.deg2rad(float(incidence_deg)))
+    az = np.deg2rad(float(photon_azimuth_deg))
+    return float(k_par * np.cos(az)), float(k_par * np.sin(az))
+
 
 def rotation_matrix(theta_offset_deg: float, phi_offset_deg: float,
                     azimuth_deg: float = 0.0) -> np.ndarray:
@@ -100,7 +128,8 @@ def rotation_matrix(theta_offset_deg: float, phi_offset_deg: float,
 
 
 def origin_rotation(theta_origin_deg: float, phi_origin_deg: float,
-                    azimuth_deg: float = 0.0) -> np.ndarray:
+                    azimuth_deg: float = 0.0, *,
+                    geometry: str = "polar") -> np.ndarray:
     """Rotation that sends the emission direction ``(theta, phi)`` to normal
     emission, i.e. puts that point at the k-space origin.
 
@@ -113,6 +142,16 @@ def origin_rotation(theta_origin_deg: float, phi_origin_deg: float,
     these numbers). Verified in the tests: the picked angles come back as
     k = (0, 0) to machine precision.
     """
+    geom = _check_geometry(geometry)
+    if geom == "da30":
+        t = np.deg2rad(float(theta_origin_deg))
+        p = np.deg2rad(float(phi_origin_deg))
+        alpha = float(np.hypot(t, p))
+        scale = np.sin(alpha) / alpha if alpha > 1e-12 else 1.0
+        ux, uy, uz = t * scale, p * scale, float(np.cos(alpha))
+        theta_eff = np.degrees(np.arctan2(ux, uz))
+        phi_eff = np.degrees(np.arcsin(np.clip(uy, -1.0, 1.0)))
+        return rotation_matrix(-theta_eff, -phi_eff, azimuth_deg)
     return rotation_matrix(-theta_origin_deg, -phi_origin_deg, azimuth_deg)
 
 
@@ -122,18 +161,28 @@ def k0_of_energy(energy_eV) -> np.ndarray:
     return K0_PER_SQRT_EV * np.sqrt(np.clip(energy, 0.0, None))
 
 
-def angle_grid_to_directions(theta_deg, phi_deg, R: np.ndarray):
+def angle_grid_to_directions(theta_deg, phi_deg, R: np.ndarray, *,
+                             geometry: str = "polar"):
     """Unit momentum directions for every point of the angle grid.
 
     Returns ``(kx1, ky1)``, each shaped ``(len(theta), len(phi))`` and
     dimensionless: multiply by ``k0_of_energy(E)`` for that energy's plane.
     """
+    geom = _check_geometry(geometry)
     theta = np.deg2rad(np.asarray(theta_deg, dtype=float))[:, None]
     phi = np.deg2rad(np.asarray(phi_deg, dtype=float))[None, :]
 
-    kx0 = np.sin(theta) * np.cos(phi)
-    ky0 = np.broadcast_to(np.sin(phi), (theta.size, phi.size))
-    kz0 = np.cos(theta) * np.cos(phi)
+    if geom == "da30":
+        alpha = np.hypot(theta, phi)
+        safe = np.where(alpha > 1e-12, alpha, 1.0)
+        scale = np.where(alpha > 1e-12, np.sin(alpha) / safe, 1.0)
+        kx0 = theta * scale
+        ky0 = phi * scale
+        kz0 = np.cos(alpha)
+    else:
+        kx0 = np.sin(theta) * np.cos(phi)
+        ky0 = np.broadcast_to(np.sin(phi), (theta.size, phi.size))
+        kz0 = np.cos(theta) * np.cos(phi)
 
     kx1 = R[0, 0] * kx0 + R[0, 1] * ky0 + R[0, 2] * kz0
     ky1 = R[1, 0] * kx0 + R[1, 1] * ky0 + R[1, 2] * kz0
@@ -153,7 +202,9 @@ def _scaled_range(values: np.ndarray, k0_min: float, k0_max: float):
 
 def k_extent(theta_deg, phi_deg, energy_eV, *, theta_offset_deg: float = 0.0,
              phi_offset_deg: float = 0.0, azimuth_deg: float = 0.0,
-             energy_offset_eV: float = 0.0):
+             energy_offset_eV: float = 0.0, geometry: str = "polar",
+             photon_momentum: bool = False, hv_eV: float = 0.0,
+             incidence_deg: float = 45.0, photon_azimuth_deg: float = 0.0):
     """The (kx, ky) box :func:`convert_map` would produce for these settings.
 
     Split out of the conversion so the dialog can answer "how many points is
@@ -161,8 +212,9 @@ def k_extent(theta_deg, phi_deg, energy_eV, *, theta_offset_deg: float = 0.0,
     only means something once the extent is known.
     """
     energy = np.asarray(energy_eV, dtype=float) + float(energy_offset_eV)
-    R = origin_rotation(theta_offset_deg, phi_offset_deg, azimuth_deg)
-    kx1, ky1 = angle_grid_to_directions(theta_deg, phi_deg, R)
+    R = origin_rotation(theta_offset_deg, phi_offset_deg, azimuth_deg,
+                        geometry=geometry)
+    kx1, ky1 = angle_grid_to_directions(theta_deg, phi_deg, R, geometry=geometry)
     k0 = k0_of_energy(energy)
     positive = k0[k0 > 0]
     if positive.size == 0:
@@ -170,6 +222,10 @@ def k_extent(theta_deg, phi_deg, energy_eV, *, theta_offset_deg: float = 0.0,
     k0_min, k0_max = float(positive.min()), float(positive.max())
     kx_lo, kx_hi = _scaled_range(kx1, k0_min, k0_max)
     ky_lo, ky_hi = _scaled_range(ky1, k0_min, k0_max)
+    if photon_momentum and float(hv_eV or 0.0) > 0.0:
+        dkx, dky = photon_momentum_inplane(hv_eV, incidence_deg, photon_azimuth_deg)
+        kx_lo, kx_hi = kx_lo - dkx, kx_hi - dkx
+        ky_lo, ky_hi = ky_lo - dky, ky_hi - dky
     return kx_lo, kx_hi, ky_lo, ky_hi
 
 
@@ -346,6 +402,11 @@ def convert_map(theta_deg, phi_deg, energy_eV, cube, *,
                 n_kx: int = 100, n_ky: int = 100,
                 n_energy: int = None,
                 precision: str = None,
+                geometry: str = "polar",
+                photon_momentum: bool = False,
+                hv_eV: float = 0.0,
+                incidence_deg: float = 45.0,
+                photon_azimuth_deg: float = 0.0,
                 progress=None):
     """Convert an angle-space Map cube to a regular (kx, ky, E) grid.
 
@@ -366,12 +427,20 @@ def convert_map(theta_deg, phi_deg, energy_eV, cube, *,
     values do not fit it), or None to follow the measurement's dtype. The
     interpolation itself is always done in float64.
 
+    ``geometry`` selects the emission-angle mapping: ``"polar"`` (default,
+    mechanical polar rotation), ``"da30"`` (Scienta DA30 radial electrostatic
+    deflector), or ``"mbs"`` (MBS deflector).
+
+    ``photon_momentum`` (default False) subtracts the in-plane photon
+    momentum ``k_hv * sin(incidence_deg)`` using ``hv_eV``.
+
     Returns ``(kx, ky, energy, cube_k)`` with ``cube_k`` shaped
     ``(n_kx, n_ky, n_energy)`` and NaN wherever the target point was not
     measured.
     """
     from scipy.ndimage import map_coordinates
 
+    geom = _check_geometry(geometry)
     theta_deg = np.asarray(theta_deg, dtype=float)
     phi_deg = np.asarray(phi_deg, dtype=float)
     energy = np.asarray(energy_eV, dtype=float) + float(energy_offset_eV)
@@ -389,8 +458,9 @@ def convert_map(theta_deg, phi_deg, energy_eV, cube, *,
 
     cube, energy = _resample_energy(cube, energy, n_energy)
 
-    R = origin_rotation(theta_offset_deg, phi_offset_deg, azimuth_deg)
-    kx1, ky1 = angle_grid_to_directions(theta_deg, phi_deg, R)
+    R = origin_rotation(theta_offset_deg, phi_offset_deg, azimuth_deg,
+                        geometry=geom)
+    kx1, ky1 = angle_grid_to_directions(theta_deg, phi_deg, R, geometry=geom)
 
     k0 = k0_of_energy(energy)
     positive = k0[k0 > 0]
@@ -400,6 +470,10 @@ def convert_map(theta_deg, phi_deg, energy_eV, cube, *,
 
     kx_lo, kx_hi = _scaled_range(kx1, k0_min, k0_max)
     ky_lo, ky_hi = _scaled_range(ky1, k0_min, k0_max)
+    dkx, dky = (photon_momentum_inplane(hv_eV, incidence_deg, photon_azimuth_deg)
+                if photon_momentum and float(hv_eV or 0.0) > 0.0 else (0.0, 0.0))
+    kx_lo, kx_hi = kx_lo - dkx, kx_hi - dkx
+    ky_lo, ky_hi = ky_lo - dky, ky_hi - dky
     kx_grid = np.linspace(kx_lo, kx_hi, int(n_kx))
     ky_grid = np.linspace(ky_lo, ky_hi, int(n_ky))
 
@@ -419,13 +493,20 @@ def convert_map(theta_deg, phi_deg, energy_eV, cube, *,
 
     out = np.full((int(n_kx), int(n_ky), energy.size), np.nan,
                   dtype=storage_dtype(cube, precision))
+
     def angles(kx, ky, k):
-        """Emission angles (deg) of momenta ``(kx, ky)`` at ``|k| = k``."""
-        kx_u, ky_u = kx / k, ky / k
+        """Emission angles (deg) of crystal momenta ``(kx, ky)`` at ``|k| = k``."""
+        kx_u, ky_u = (kx + dkx) / k, (ky + dky) / k
         kz_u = np.sqrt(np.clip(1.0 - kx_u ** 2 - ky_u ** 2, 0.0, None))
         vx = Rt[0, 0] * kx_u + Rt[0, 1] * ky_u + Rt[0, 2] * kz_u
         vy = Rt[1, 0] * kx_u + Rt[1, 1] * ky_u + Rt[1, 2] * kz_u
         vz = Rt[2, 0] * kx_u + Rt[2, 1] * ky_u + Rt[2, 2] * kz_u
+        if geom == "da30":
+            rho = np.hypot(vx, vy)
+            alpha = np.arctan2(rho, vz)
+            safe = np.where(rho > 1e-12, rho, 1.0)
+            factor = np.where(rho > 1e-12, alpha / safe, 1.0)
+            return np.degrees(vx * factor), np.degrees(vy * factor)
         return (np.degrees(np.arctan2(vx, vz)),
                 np.degrees(np.arcsin(np.clip(vy, -1.0, 1.0))))
 
@@ -457,7 +538,7 @@ def convert_map(theta_deg, phi_deg, energy_eV, cube, *,
     for m in range(energy.size):
         if k0[m] <= 0:
             continue                      # no momentum to speak of at E<=0
-        radial = (KX / k0[m]) ** 2 + (KY / k0[m]) ** 2
+        radial = ((KX + dkx) / k0[m]) ** 2 + ((KY + dky) / k0[m]) ** 2
         inside = radial <= 1.0            # outside is beyond the light cone
         if not inside.any():
             continue
