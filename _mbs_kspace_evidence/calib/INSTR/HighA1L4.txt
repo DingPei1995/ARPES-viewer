@@ -1,0 +1,25 @@
+*HZ	HZ	DUM	DYN	HZ1	NS	DACOFS	HZ3H	NS	GND	HZ2	P	FORMSR	HZ3H	N	FORM	HZ1	N	STEPVOLT
+*Ek	LENS	0	DYN	Ek	DUM	DUM												
+*LV1	LENS	1	DYN	L1	P	GND												
+*LV2	LENS	2	DYN	L2H	P	GND												
+*LV3	LENS	3	DYN	L3L4Bias	N	PEONHZ	L3H	P	FORM									
+*LV4	LENS	4	DYN	L3L4Bias	NS	PEONHZ	L4H	P	FORM									
+*LV5	LENS	5	DYN	L5H	P	ONHZ												
+*OH	PE	0	STAT	OH	N	GND												
+*IH	PE	1	STAT	IH	P	GND												
+*FR	PE	2	STAT	FR	N	GND												
+*SD	PE	3	STAT	SD	P	GND												
+*DI	PE	4	STAT	DI	N	GND												
+*DO	PE	5	STAT	DO	P	GND												
+*DP	PE	6	STAT	DP	P	GND												
+*O64	DEFL	0	DYN	O64	P	GND												
+*O65	DEFL	1	DYN	O65	P	GND												
+*O66	DEFL	2	DYN	O66	P	GND												
+*O67	DEFL	3	DYN	O67	P	GND												
+*O60	DEFL	4	DYN	O60	P	GND												
+*O61	DEFL	5	DYN	O61	P	GND												
+*O62	DEFL	6	DYN	O62	P	GND												
+*O63	DEFL	7	DYN	O63	P	GND												
+*LACX	DEFL	8	DYN	LACX	P	GND												
+*LACY	DEFL	9	DYN	LACY	P	GND												
+*AMTD	AUX	0	DYN	AMTD	N	-KELIM												

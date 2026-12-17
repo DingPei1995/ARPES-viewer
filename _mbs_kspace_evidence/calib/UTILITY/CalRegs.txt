@@ -1,0 +1,128 @@
+Frames Per Step	10
+No. Steps	983
+Pass Energy	PE100
+Lens Mode	L4MSpat5
+No Scans	0
+RegNo	0
+TotSteps	1
+AddFMS	1
+ActScans	0
+DithSteps	18
+Start K.E.	81.0158398
+Step Size	0.0081138
+End K.E.	88.9917052
+SpinOffs	0.0000000
+Width	7.9758654
+Center K.E.	85.0000000
+FirstEnergy	85.0000000
+DeflX	0.0000000
+DeflY	0.0000000
+Dbl10	0.0000000
+AcqMode	Fixed
+Number Name	YES
+Local Detector	NO
+XTAB ON	NO
+Spin	NO
+RegName	
+NameString	T
+Rel. Path	2026
+Gen. Name	T00019_0.krx
+	
+STim	2026-11-17   14:52
+Pagebreak	0
+Frames Per Step	1000
+No. Steps	983
+Pass Energy	PE001
+Lens Mode	L4MSpat5
+No Scans	1
+RegNo	0
+TotSteps	0
+AddFMS	10
+ActScans	0
+DithSteps	0
+Start K.E.	8.9610557
+Step Size	0.0000827
+End K.E.	9.0423498
+SpinOffs	0.0000000
+Width	0.0812941
+Center K.E.	9.0016643
+FirstEnergy	9.0016643
+DeflX	0.0000000
+DeflY	0.0000000
+Dbl10	0.0000000
+AcqMode	FixedTrigd
+Number Name	YES
+Local Detector	NO
+XTAB ON	NO
+Spin	NO
+RegName	A3D
+NameString	A3D
+Rel. Path	2026
+Gen. Name	DSF_0.krx
+	
+STim	2024-04-27   15:43
+Pagebreak	1
+Frames Per Step	30
+No. Steps	100
+Pass Energy	PE001
+Lens Mode	L4MSpat5
+No Scans	0
+RegNo	0
+TotSteps	0
+AddFMS	1
+ActScans	0
+DithSteps	0
+Start K.E.	8.9932409
+Step Size	0.0000827
+End K.E.	9.0015109
+SpinOffs	0.0000000
+Width	0.0082700
+Center K.E.	8.9973759
+FirstEnergy	8.9973759
+DeflX	0.5000000
+DeflY	0.0000000
+Dbl10	0.0000000
+AcqMode	Swept
+Number Name	YES
+Local Detector	NO
+XTAB ON	YES
+Spin	NO
+RegName	CALXTAB
+NameString	XTAB
+Rel. Path	2026
+Gen. Name	XTAB_0.krx
+	
+STim	2024-04-27   16:25
+Pagebreak	2
+Frames Per Step	25
+No. Steps	650
+Pass Energy	PE020
+Lens Mode	L4Ang0d8
+No Scans	0
+RegNo	0
+TotSteps	665
+AddFMS	1
+ActScans	0
+DithSteps	18
+Start K.E.	30.0000000
+Step Size	0.1000000
+End K.E.	95.0000000
+SpinOffs	0.0000000
+Width	65.0000000
+Center K.E.	62.5000000
+FirstEnergy	29.2131444
+DeflX	0.0000000
+DeflY	0.0000000
+Dbl10	0.0000000
+AcqMode	Swept
+Number Name	YES
+Local Detector	NO
+XTAB ON	YES
+Spin	NO
+RegName	
+NameString	CL95eV
+Rel. Path	2026
+Gen. Name	CL95eV00001_0.krx
+	Slit #7 after Lens repair
+STim	2026-11-12   08:50
+Pagebreak	3

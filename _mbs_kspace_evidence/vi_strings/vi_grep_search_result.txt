@@ -1,0 +1,342 @@
+Command exited with code 0.
+
+Command output:
+2DArrToDefRP.vi: DeflY
+2DArrToGatePar.vi: DeflY | YDefl
+2DArrToRP31.vi: DeflY
+2DSolver.vi: "BAng | "_Solves the equations for Rot and BAngle. | BAng | BAngle
+2DStrGPReg.vi: DeflY | YDefl
+3DScalerIm32.vi: LVFormatAndPrecisionTypeDef.ctl | LVFormatAndPrecisionTypeDef.ctlPTH0
+3DXYScalerIm32.vi: LVFormatAndPrecisionTypeDef.ctl | LVFormatAndPrecisionTypeDef.ctlPTH0
+A1Soft.vi: DeflY
+A1SoftEl.vi: DeflY
+AcqCntSync.vi: DeflY
+AcqDither.vi: DeflY
+AcqFixCnt.vi: DeflY
+AcqFixTrigd.vi: DeflY
+AcqMonitor.vi: DeflY
+AcqMonitorCnt.vi: DeflY
+AcqPulser.vi: DeflY
+AcqSwept.vi: DeflY
+Actuator.vi: BAngTable2 | DeflY
+AddCrash.vi: DeflY
+AddDimension.vi: DeflY
+AddGateHdr.vi: DeflY | YDefl
+AddSpinImData.vi: BAngTable2 | DeflY
+AddSpinImDataCrSr.vi: BAngTable2 | DeflY
+AddSpinImDataCrSr2.vi: BAngTable2 | DeflY
+AddSuffix.vi: DeflY
+AdjustDetector.vi: DeflY
+AdjustDetectorBin.vi: DeflY
+Analyser.vi: BAngTable2 | DeflY | Polar FFT
+AppendGPar3D.vi: YDefl
+AutoBlackLevel.vi: BAngTable2 | DeflY | PHI
+AutoExposure.vi: DeflY
+AutoTune.vi: BAngTable2 | DeflY
+AutoUpgrade.vi: "^20230210: BAngTable 5 pages,  | 20250131: BAngTable2 | UpgradeBAngTab.vi | UpgradeBAngTab.viPTH0
+BARDefined.vi: BAngTable2
+BARStringToReal.vi: "3Converts  <BAngle,Rotation> String to Real numbers. | BAngTable2 | BAngle
+BATColToBAT.vi: BAngIndex | BAngIndexCpy | BAngTable2 | BAngTable2Out | SetYDefl
+BATToBATCol.vi: BAngIndex | BAngTable2 in | BAngTableColumn 2 | SetYDefl
+BeamOpt 20260304.vi: BAngTable2 | DeflY
+BeamOpt.vi: BAngTable2 | DeflY
+BoolHeader.vi: DeflY
+BuildXTABCX.vi: DeflY
+CalcAddFMS.vi: DeflY
+CalcSOTSFE.vi: DeflY
+CalDsf.vi: BAngTable2 | DeflY
+CalibrateDetector.vi: BAngTable2 | DeflY
+CalibrateLensVolts.vi: BAngTable2 | DeflY
+CalibrateSpinVolts.vi: BAngTable2 | DeflY | EditBAngTab | EditBAngTab.vi | FileWriteBAngTable2.vi | Puts out XYDefl to SM
+CalImageSpinVolts.vi: BAngTable2 | DeflY | FileWriteBAngTable2.vi | Theta
+CalXTAB.vi: BAngTable2 | DeflY
+CalXTABRPCalc.vi: DeflY
+CameraLEDAcq.vi: DeflY
+CameraStart.vi: DeflY
+Cameratesting.vi: DeflY
+ChangeToNewCamera.vi: BAngTable2 | DeflY
+CheckFocPlane.vi: BAngTable2 | DeflY
+CheckPELM.vi: DeflY
+ChgMagnetiser.vi: BAngTable2 | Polarity
+ChgSpinMan.vi: 20260212: BAngIdx now disabled during update cyckle. Still problem with BATC again! | BAngInd | BAngIndex | BAngIndexCpy | BAngTab | BAngTable2 | BAngTable2 in | BAngTable2 out | BAngTable2Out | BAngTableColumn | DeflY | FileReadBAngTable2.vi | FileReadBAngTable2.viPTH0 | FileWriteBAngTable2.vi | NoBAngTabCols | Restore BAngTab | SetYDefl
+ChkAcqMode.vi: DeflY
+ChkOverrange.vi: DeflY
+CloneSPOTab.vi: BAngTable2
+CloneTables.vi: 2) Clone LM:s,MP:s, Clone SpinPO and Clone BAngTab clones all existing tables at | 6) Press CloneBAngTab if active | BAngTable2 | BAngTabs | Clone BAngTab | DeflY | FileReadBAngTable2.vi | FileReadBAngTable2.viPTH0 | FileWriteBAngTable2.vi
+CoerceDeflXY.vi: DeflY
+ContVoltOut.vi: BAngTable2 | DeflY
+ConvBATToBAT2.vi: 3DBAngTab | BAngTab | BAngTab in | BAngTabCpy | BAngTabPgOut | BAngTable2 | BAngle | FileReadBAngTable.vi
+ConvToKrx.vi: DeflY
+CopyBARColRight.vi: BAngTable2 in | BAngTable2 out
+CreateGPar3D.vi: YDefl
+CreateImkrxFile.vi: DeflY
+CreateKrax.vi: DeflY
+CreatekrxFile.vi: DeflY
+CreateRunGPar3D.vi: YDefl
+CreateSpinkrxFile.vi: DeflY
+CustomStep.vi: DeflY
+DBLHeader.vi: DeflY
+DeflectorMapFixed.vi: BAngTable2 | DeflY
+DeflectorMapFixedU.vi: BAngTable2 | DeflY
+DeflMapProcessor.vi: DeflY | Y Direction:                DeflY
+DeflParManip.vi: BAngTable2 | DeflY
+DefRPToLine.vi: DeflY | YDefl
+DefRPToRawRP.vi: DeflY
+DefRPToRP.vi: DeflY
+DeleteGPar3D.vi: DeflY
+DirVoltOut.vi: DeflY
+DispCheck.vi: BAngTable2 | DeflY
+DithClustToRP.vi: DeflY
+DLDConnectServer.vi: DeflY
+DLDIdleCycles.vi: DeflY
+DLDRegMgr.vi: DeflY
+DLDTestAcq.vi: DeflY
+DriftHandler.vi: DeflY
+DriftStudy.vi: BAngTable2 | DeflY
+DumCCDImage.vi: DeflY | SinY = ((sin((1-M) * k * (Slice-N/2))) +1 )* 100; | SinY = ((sin((M+1) * k * (Slice-N/2))) +1 )* 100; | SinY = ((sin(k* Slice)) +1) * 100;
+EditBAngTab.vi: "!This destroys the old BAngTable!! | BAng | BAngTable2 | BAngTable2Out | CloneBAngTable | EditBAngTab.vi | FileReadBAngTable2.vi | FileReadBAngTable2.viPTH0 | FileWriteBAngTable2.vi | NewBAngTable2 | SCMTab and BAngTable2
+EditDLDClust.vi: DeflY
+EditRegions.vi: AutoSpinPolarity | BAngTable2 | DeflY | YDefl
+EditRegionTableList.vi: DeflY | YDefl
+ElectrodeVoltagesOut.vi: "°20231013: This adds Bias to HZ. For isolated sample biasing. | DeflY
+EMono.vi: DeflY
+EPICSIn.vi: DeflY
+ExternalFastMapping.vi: DeflY
+ExtractGateClust.vi: DeflY | YDefl
+ExtractImRot.vi: BAngTable2 | BAngle
+FERRUMMagn.vi: SetPolarity
+FileReadBAngTable.vi: 3DBAngTab | BAng | BAngTable | DeflY | FileReadBAngTable.vi
+FileReadBAngTable2.vi: BAng | BAngTable2 | BAngTable2Raw | DeflY | FileReadBAngTable2.vi
+FileReadCALNew.vi: DeflY
+FileReadCALreg.vi: DeflY
+FileReadDefRegs.vi: DeflY
+FileReadEMonoLens.vi: DeflY
+FileReadGatePar.vi: DeflY | YDefl
+FileReadGPar3D.vi: DeflY | YDefl
+FileReadkrxFileHead.vi: DeflY
+FileReadLens.vi: DeflY
+FileReadMapClustArr.vi: DeflY
+FileReadMSA.vi: DeflY
+FileReadPWMDAC.vi: DeflY
+FileReadRAFile.vi: DeflY
+FileReadRegPlan.vi: DeflY
+FileReadRegs.vi: DeflY
+FileReadRunGP3D.vi: DeflY
+FileReadSCMTab.vi: DeflY
+FileReadSpinCompTab.vi: DeflY
+FileReadSpinDefaults.vi: BAngInd
+FileReadSpinDefl.vi: DeflY
+FileWriteBAngTable.vi: BAng | BAngTab | BAngTable | FileWriteBAngTable.vi
+FileWriteBAngTable2.vi: BAng | BAngTable2 | BAngTable2Out | FileWriteBAngTable2.vi
+FileWriteCalregs.vi: DeflY
+FileWriteDefRegs.vi: DeflY
+FileWriteGPar3D.vi: DeflY | YDefl
+FileWriteKRAX.vi: DeflY
+FileWriteLogBook.vi: DeflY
+FileWriteRegs.vi: DeflY
+FileWriteRunDets.vi: DeflY
+FileWriteSpinDefaults.vi: 20211119: BAngInd,Rotation | BAngInd
+FileWriteSpinPickOff.vi: BAngTable2
+FindDeadPixels.vi: BAngTable2 | DeflY
+FitKEOffs.vi: BAngTable2 | DeflY
+Focus&MCPVolt.vi: BAngTable2 | DeflY
+Fourier.vi: BAngTable2 | DeflY | Polar FFT
+GasCellController.vi: DeflY
+GateClustArrFixer.vi: YDefl
+GateDelayMap.vi: "HGating         Shutter      BSDel       Ext     DeflX    DeflY     Delay | DeflY | YDefl
+GATEMBSTester.vi: BAngTable2 | DeflY
+GATERead.vi: DeflY
+GenAcq.vi: BAngTable2 | DeflY
+GenAcqTE.vi: BAngTable2 | DeflY | deflY
+GenAcqTExxx.vi: BAngTable2 | DeflY | deflY
+GeneralSave.vi: DeflY
+GetElectrodeVolts.vi: BAngTable2
+GetName.vi: DeflY
+GlobalLocalSwitch.vi: DeflY
+GlobMegaArr.vi: DeflY
+GMGUIClustToGM3Clust.vi: DeflY | YDefl
+GMParHeader.vi: YDefl
+GTParGMParNameArrs.vi: DeflY
+ILOCKHand.vi: DeflY
+IndexToBAng.vi: BAng | BAngle | BAngleRotation | IndexToBAng.vi
+InitBARCombo.vi: BAngTable2 | BAngTable2Out
+InitDigiCams.vi: DeflY
+InitFixedGeniCam.vi: DeflY
+InitHeaderGlobs.vi: DeflY
+InitTrapMap.vi: DeflY
+InitXYZandGlobArrs.vi: DeflY
+InitYZSpinGlobArrs.vi: DeflY
+InsertBARCol.vi: BAngTable2 | BAngTable2Out | BAngle
+InstrumentSetup.vi: AutoSpinPolarity
+InstrumentSetupEl.vi: AutoSpinPolarity
+IPES30KV#2.vi: DeflY
+L-M Displays.vi: DeflY
+L-M Plotter.vi: DeflY
+L-M SuppRange.vi: BAngTable2 | DeflY
+LAC Control.vi: "WPOLARITY convention: 
+LACHandDith.vi: DeflY
+LACHandler.vi: DeflY
+LACHandSpat.vi: DeflY
+LensDither.vi: "WPOLARITY convention:  | BAngTable2 | DeflY
+LensSuppMapper.vi: DeflY
+LinearIntpo.vi: BAngTab | BAngle
+ListBATSet.vi: BAngTable2*
+LogBookMonitor.vi: DeflY
+LVPlotter.vi: DeflY
+LVSupplies.vi: DeflY
+Magnetiser.vi: BAngTable2 | Set Polarity-Wait - | SetPolarity?
+MakeBARStr.vi: Finds Rotation and BAngle | SPMB(i)= Cos(45*i), SPME(i)= Sin(i).
+MakeGateFile.vi: DeflY | YDefl
+MakeHeader.vi: DeflY
+MakeIm32Arr.vi: DeflY
+MakeMapArray.vi: DeflY | Theta
+MakeMapSizeArr.vi: DeflY
+MakeRegPlan.vi: DeflY
+MakeRunGPar.vi: DeflY | YDefl
+MakeSpinCompTab.vi: SPMB(i)= Cos(45*i), SPME(i)= Sin(i).
+MakeSpinHdr.vi: BAngTable2 | BAngle | DeflY
+MakeSpinManArrs.vi: BAngTable2 | BAngle
+MakeTMapArr.vi: DeflY
+ManCalDsf.vi: DeflY
+ManCalXTAB.vi: DeflY
+ManipL-MTab.vi: BAngTable2 | DeflY
+ManipRP.vi: BAngTable2 | DeflY
+MapLensSupp.vi: BAngTable2 | DeflY
+MBS2Magn.vi:  "SetPolarity"  | "&Closes the appropriate polarity switch | "ITurns on the IGBT:s while keeping the appropriate polarity switch closed! | SetPolarity
+MBSMagn.vi: "&Closes the appropriate polarity switch | "ITurns on the IGBT:s while keeping the appropriate polarity switch closed! | SetPolarity
+Mergekrx.vi: DeflY
+ModeRPFixer.vi: DeflY
+ModRotArr.vi: BAngTable2
+MsgHistory.vi: DeflY
+MultiAcqTime.vi: DeflY
+MultiAcqTimeRSD.vi: DeflY
+MultiRegionPlanner.vi: BAngTable2 | DeflY | XDefl and YDefl are then defined in RegionParam.
+OneVoltOut.vi: DeflY
+OptFocRing.vi: BAngTable2 | DeflY
+OptimiseSpinVoltage.vi: BAngTable2 | DeflY | FileWriteBAngTable2.vi
+OutUSBSema.vi: DeflY
+PECorrector.vi: DeflY
+PEELNameArr.vi: BAngTable2 | BAngTable2Raw
+PixelCntHist.vi: DeflY
+PokeGPar.vi: YDefl
+POTabListBox.vi: "1new BAngArr is without BARString | BAngTable2 | BAngle
+PrepareRegPar.vi: DeflY
+ReadContNew.vi: DeflY
+ReadKraxBlock.vi: DeflY
+ReadL-M tabs.vi: DeflY
+ReadSaveData.vi: BAngTable2 | DeflY
+ReadSpinSystClust.vi: BAngTable2 | FileReadBAngTable2.vi | FileReadBAngTable2.viPTH0
+ReadSupplyCluster.vi: 20211014: BangTab,SpinPOMod has PEString. | 20250131: InitFerrum,FRBAngTab2 | 20250203: TKMotorClust, Old BAngTab gone | BAngTable2 | DeflY
+RealToBAR.vi: "BAng | BAng
+RegionAcqTime.vi: DeflY
+RegParDeleter.vi: DeflY
+RegParFixer.vi: DeflY
+RegParManipulator.vi: DeflY
+RegPlanUpdater.vi: DeflY
+RegsTableLBoxShort.vi: DeflY
+RegsTableListBox.vi: DeflY
+RegsTableShortInt.vi: DeflY
+RegTabSubSet.vi: DeflY
+Repl Add 2D-3DMaps.vi: DeflY
+ReplacePOMod.vi: BAngIndex | BAngTable2 | BAngTable2 in | BAngle | SetYDefl
+ReplyHistory.vi: DeflY
+RGen.vi: 5r11 = cos(T)+ux**2*(1-cos(T)) ; r12 = ux*uy*(1-cos(T))-uz*sin(T) ; r13 = ux*uz*(1-cos(T))+uy*sin(T)  ; | r21 =  ux*uy*(1-cos(T))+uz*sin(T)  ; r22 = cos(T)+uy**2*(1-cos(T)) ; r23 = uy*uz*(1-cos(T))-ux*sin(T)  ; | r31 =  ux*uz*(1-cos(T))-uy*sin(T) ; r32 = uy*uz*(1-cos(T))+ux*sin(T); r33 = cos(T)+uz**2*(1-cos(T)) ;
+RMBSCore.vi: DeflY
+RotateSpinMan.vi:  "Rot BAngle"  | BAng | BAngIndex | BAngTable2 | BAngle | BAngleRotation | BangleRotation | DeflY | IndexToBAng.vi | Rot BAngIndex | Rot BAngle
+RPChangeHand.vi: DeflY
+RPChgInsp.vi: DeflY | YDefl
+RPHandTester.vi: DeflY
+RPLim.vi: DeflY
+RPtoDefRP.vi: DeflY
+RPToEScaleClust.vi: DeflY
+RPToLine.vi: DeflY
+RPType0.ctl: DeflY
+RPType1.ctl: DeflY
+RPType2.ctl: DeflY
+SaveCrashData.vi: BAngTable2 | DeflY
+SaveSpinIm.vi: DeflY
+ScanProgBarHand.vi: DeflY
+SelectCamera.vi: DeflY
+SendCamTrig.vi: DeflY
+SeqCheckDriftRegs.vi: DeflY
+SESLensConverter.vi: BAngTable2 | DeflY
+SetDetConst.vi: BAngTable2 | DeflY
+SetExpPar.vi: DeflY
+SetExpParSpecial.vi: DeflY
+SetGatePar.vi: DeflY
+SetOneLV.vi: DeflY
+SetPOElements.vi: BAngTable2 | BAngle
+SetScanProgBar.vi: DeflY
+SetSpinVect.vi: BAngTable2
+SetSpinVolts.vi: BAngTable2
+SetupSpinCompTab.vi: "GThe Defaults are used for manual operation, when AutoSpinPolarity = NO. | 7If *AutoSpinPol = 'YES', SpinCompArr is used to set consecutive polarisations. | AutoSpinPolarity | BAngTable2 | BAngTable2Out | BAngle-RotString | FileReadBAngTable2.vi | FileReadBAngTable2.viPTH0 | FileWriteBAngTable2.vi | For BARString, any value can be entered. The BAngTable is updated automatically. This new column m
+ShowLiveData.vi: DeflY
+ShowMapTable.vi: BAngTable2 | DeflY | polarity governed by sign(CMod)
+ShowSingReg.vi: DeflY
+SortBAT2.vi: BAng | BAngTable2 | BAngTable2Out | BAngle
+Spin2DMap.vi: BAngTable2 | DeflY
+SpinAcq.vi: DeflY
+SpinAcqTester.vi: 3DBAngTab | BAngTable2 | DeflY
+SpinCore.vi: DeflY
+SpinCore2.vi: DeflY
+SpinDispCheck.vi: BAngTable2 | DeflY
+SpinEnergyRange.vi: DeflY
+SpinManFunc.vi: "-20211104: BAngle negated!! | BAngle | theta
+SpinManOpt1Ch.vi: BAngIndex | BAngIndexCpy | BAngTabCols | BAngTable2 | BAngTable2 in | BAngTable2 out | BAngTable2Out | BAngTableColumn | BAngle | DeflY | FileReadBAngTable2.vi | FileReadBAngTable2.viPTH0 | FileWriteBAngTable2.vi | Restore BAngTab | SetYDefl
+SpinPOMod.vi: 3DBAngTab | BAngTab | BAngTab in | BAngTabCpy | BAngTabPgOut | BAngTable2 | BAngle
+SpinPOMod2.vi: "1new BAngArr is without BARString | BAngTable2 | BAngle
+SpinPOTabHand.vi: BAngIndex | BAngTable2 | BAngTable2 in | BAngle | FileReadBAngTable2.vi | FileReadBAngTable2.viPTH0 | FileWriteBAngTable2.vi | SetYDefl
+SpinRotToPage.vi: BAngTab in | BAngTabCpy | BAngTabPgOut
+SSCATester.vi: DeflY
+StartU485N.vi: DeflY
+Stepper.vi: DeflY
+StringHeader.vi: DeflY
+SumMapDecider.vi: DeflY
+Supplylog.vi: DeflY
+SyncFrameBuf.vi: DeflY
+TestDataSave.vi: BAngTable2 | DeflY
+TestImSpAcq.vi: BAngTable2 | DeflY
+TestSpinRot.vi: BAngTable2 | BAngle
+TestVoltOut.vi: DeflY
+THRTest.vi: DeflY
+TimeChart.vi: DeflY
+TMapOFF.vi: DeflY
+ToggleSpinCompTab.vi: BAngTable2 | DeflY
+TrapMap.vi: DeflY
+TrapMapTest.vi: DeflY
+TrigTest.vi: BAngTable2 | DeflY
+TrigTestCnt.vi: BAngTable2 | DeflY
+U32Header.vi: DeflY
+U485CTest.vi: DeflY
+UpgradeBAngTab.vi: "c20250131: Make BAngTable2 with searchable BARString | 20250424: Edit BAngTab edits HWPar also. | 3DBAngTab | BAng | BAngTab | BAngTable | BAngTable2 | DeflY | FileReadBAngTable.vi | FileReadBAngTable2.vi | FileReadBAngTable2.viPTH0 | FileWriteBAngTable.vi | FileWriteBAngTable.viPTH0 | FileWriteBAngTable2.vi | UpgradeBAngTab.vi
+ViewData.vi: pHI
+ViewDataLive.vi: DeflY
+ViewFramesLive.vi: DeflY
+ViewProjLive.vi: DeflY
+VoltsOut.vi: DeflY
+XYToOctArr.vi: DeflY | Theta
+XYToOctArr8.vi: DeflY | Theta
+EpicsServer\GenAcqEpics.vi: 3DBAngTab | DeflY
+EpicsServer\mbsServer\Controls\msg.ctl: deflY
+EpicsServer\mbsServer\Controls\Params.ctl: deflY
+EpicsServer\mbsServer\VIs\a1softInterface\getRegPar.vi: DeflY
+EpicsServer\mbsServer\VIs\commandAndMessageHandling\allowSetDuringAcq.vi: deflY
+EpicsServer\mbsServer\VIs\commandAndMessageHandling\checkAcqState.vi: DeflY | deflY
+EpicsServer\mbsServer\VIs\commandAndMessageHandling\doCommands.vi: DeflY | deflY
+EpicsServer\mbsServer\VIs\commandAndMessageHandling\processMsg.vi: deflY
+EpicsServer\mbsServer\VIs\data\addDataToQueue.vi: DeflY
+EpicsServer\mbsServer\VIs\data\QueueSweptModeImage.vi: DeflY
+EpicsServer\mbsServer\VIs\json\buildResponseJsonString.vi: deflY
+EpicsServer\mbsServer\VIs\json\jsonObjectsToMsgCluster.vi: deflY
+EpicsServer\mbsServer\VIs\json\parseJson.vi: deflY
+EpicsServer\mbsServer\VIs\parameters\checkSetValue.vi: deflY
+EpicsServer\mbsServer\VIs\parameters\getParType.vi: deflY
+EpicsServer\mbsServer\VIs\parameters\getValue.vi: DeflY | deflY
+EpicsServer\mbsServer\VIs\parameters\isNewValue.vi: deflY
+EpicsServer\mbsServer\VIs\parameters\isValWithinLimits.vi: deflY
+EpicsServer\mbsServer\VIs\parameters\parProperties.vi: DeflY | deflY
+EpicsServer\mbsServer\VIs\parameters\parStringToEnum.vi: deflY
+EpicsServer\mbsServer\VIs\TCP\jsonReadLoop.vi: deflY
+EpicsServer\mbsServer\VIs\TCP\jsonWriteLoop.vi: deflY
+EpicsServer\mbsServer\VIs\TCP\tcpServer.vi: deflY
+
