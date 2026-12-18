@@ -704,3 +704,88 @@ def test_uranos_multichannel_region_zip(tmp_path):
     np.testing.assert_array_equal(
         np.asarray(registry.load(path, "region spin_down").value), down)
 
+
+@pytest.mark.parametrize("compression",
+                         [zipfile.ZIP_DEFLATED, zipfile.ZIP_STORED])
+def test_uranos_zipped_ibw_hv_scan(tmp_path, compression):
+    """A zipped folder of per-hv ``.ibw`` cuts with ``_LOGBOOK.txt`` sidecars
+    and a ``.pxt`` / folder logbook (exact layout of URANOS
+    ``PtSe2 hv scan LV.zip``) opens as one ``kz_map`` sorted by hv."""
+    zip_path = str(tmp_path / "PtSe2 hv scan LV.zip")
+    # Write in alphabetical order (100, 101, 98, 99) to verify numeric/hv sort.
+    hvs_written = [100.0, 101.0, 98.0, 99.0]
+    frames_by_hv = {}
+    with zipfile.ZipFile(zip_path, "w", compression) as z:
+        z.writestr("PtSe2 hv scan LV/", "")
+        z.writestr("PtSe2 hv scan LV/PtSe2 hv0001.pxt", b"packed")
+        z.writestr("PtSe2 hv scan LV/___PTSE2 HV SCAN LV_FOLDER_LOGBOOK___.csv",
+                   "hv,T\n")
+        for idx, hv in enumerate(hvs_written):
+            frame = (idx + 1) * 500 + _cube((NA, NE))
+            frames_by_hv[hv] = frame
+            ibw_tmp = str(tmp_path / f"tmp_{hv}.ibw")
+            note = _note("SOLARIS", "VLeed-12609",
+                         ["X:=2.518", "Y:=1.470", "Z:=-0.280"],
+                         hv=hv).replace("Sample=S", "Sample=PtSe2 hv LV")
+            _write_ibw(ibw_tmp, frame, (hv - 7.27857, -15.036),
+                       (0.00418, 0.05508),
+                       ("Kinetic Energy [eV]", "Y-Scale [deg]"), note)
+            stem = f"PtSe2 hv scan LV/PtSe2 hv0001kz_{hv:.1f}"
+            z.write(ibw_tmp, f"{stem}.ibw")
+            z.writestr(f"{stem}_LOGBOOK.txt", "\n".join([
+                "=========================== URANOS BEAMLINE - SOLARIS ===========================",
+                "Average sample temperature: 30.85±0.01 [K] | MAX: 30.88 [K] | MIN: 30.83 [K]",
+                "Average cryostat temperature: 30.45±0.01 [K]",
+                "Average pressure: 2.22e-11 [mbar]",
+                f"- Monochromator energy [eV]: {hv:.2f}",
+                "- Beam current [mA]: 215.55",
+                "- Undulator phase: 60.00",
+            ]))
+
+    assert registry.detect(zip_path).name == "SOLARIS URANOS"
+    [entry] = registry.list_entries(zip_path)
+    assert entry["kind"] == "kz map"
+    assert entry["name"] == "PtSe2 hv scan LV 98-101eV"
+    assert entry["title"] == "PtSe2 hv LV"
+
+    calls = []
+    scan = registry.load(zip_path, entry["entry"],
+                         progress=lambda done, total, label: calls.append((done, total)))
+    assert scan.kind == "kz_map"
+    assert scan.info["facility"] == "SOLARIS URANOS"
+    assert scan.info["axis0.role"] == "photon_energy"
+    assert scan.info["SampleTemperature_K"] == pytest.approx(30.85)
+    assert scan.info["uranos.undulator_phase"] == pytest.approx(60.0)
+    assert len(calls) == len(hvs_written)
+    hvs_sorted = sorted(hvs_written)
+    np.testing.assert_allclose(scan.x, hvs_sorted)
+    np.testing.assert_allclose(scan.k, -15.036 + 0.05508 * np.arange(NA))
+    w = scan.info["work_function_eV"]
+    np.testing.assert_allclose(scan.z, -7.27857 + w + 0.00418 * np.arange(NE))
+    np.testing.assert_allclose(
+        scan.value, np.stack([frames_by_hv[h] for h in hvs_sorted]), rtol=1e-6)
+    # Individual .ibw member can still be opened on request.
+    cut = registry.load(zip_path, "region PtSe2 hv0001kz_100.0")
+    assert cut.kind == "cut"
+    np.testing.assert_array_equal(np.asarray(cut.value), frames_by_hv[100.0])
+
+
+def test_zipped_non_hv_ibw_files_list_individually(tmp_path):
+    """A zip containing multiple .ibw cuts at the same photon energy lists
+    each .ibw individually instead of merging them into a kz_map."""
+    zip_path = str(tmp_path / "cuts.zip")
+    d1, d2 = _cube((NA, NE)), _cube((NA, NE)) + 100
+    with zipfile.ZipFile(zip_path, "w") as z:
+        for name, data in (("cut_a", d1), ("cut_b", d2)):
+            p = str(tmp_path / f"{name}.ibw")
+            _write_ibw(p, data, (50.0, -15.0), (0.01, 0.5),
+                       ("Kinetic Energy [eV]", "Y-Scale [deg]"),
+                       _uranos_note(hv=60.0))
+            z.write(p, f"folder/{name}.ibw")
+    entries = registry.list_entries(zip_path)
+    assert [(e["entry"], e["kind"]) for e in entries] == [
+        ("region cut_a", "Cut"), ("region cut_b", "Cut")]
+    np.testing.assert_array_equal(
+        np.asarray(registry.load(zip_path, "region cut_b").value), d2)
+
+

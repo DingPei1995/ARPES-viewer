@@ -177,10 +177,11 @@ plus selectable deflector geometry modes and optional photon-momentum correction
       `Spectrum_*.ini` is absent, handles bare-CR/UTF-8-BOM/subfolder zips,
       exposes every channel in a multi-channel region, honours `[SES]`
       `Energy Scale=Binding` and `[Run Mode Information]` CIS photon energies,
-      stacks multi-region 2-D hv-scan zips into a `kz_map` on `E - E_F`,
-      avoids decompressing `.bin` members during `list_entries()`, and
-      recognises URANOS analyser serials when `Location` is left as the
-      `Scienta` default.
+      stacks multi-region 2-D hv-scan zips and zipped per-hv `.ibw` folders
+      (with `_LOGBOOK.txt` metadata such as sample temperature and undulator
+      phase) into a `kz_map` on `E - E_F`, avoids decompressing `.bin`
+      members during `list_entries()`, and recognises URANOS analyser serials
+      when `Location` is left as the `Scienta` default.
 
 ## 1.4 — 1.4.0 to 1.4.3, 2026-12-02 to 2026-12-17
 

@@ -311,7 +311,7 @@ only say which files are theirs. Written against the headers in
 | URANOS | `.ibw` cut | `cut` |
 | | `.ibw` manipulator scan (`Point` = `X:`, `Position` = `Y:`) | `spem_4d`, on the motor readbacks |
 | | `.zip` deflector map (`Thetay`) | `map`, convertible to k |
-| | `.zip` photon-energy scan (3-D CIS/hv cube or multi-region zip) | `kz map` |
+| | `.zip` photon-energy scan (3-D CIS/hv cube, multi-region zip, or zipped per-hv `.ibw` folder) | `kz map` |
 | | `.txt` photon-energy scan, one `[Region n]` per hv | `kz map` |
 
 - **Which beamline.** One Square writes `Location=ARPES 1^2`, URANOS
@@ -327,9 +327,10 @@ only say which files are theirs. Written against the headers in
   only (URANOS, which numbers its points `1, 2, 3 ...` -- the `X:`/`Y:`
   readbacks then become the axes). Two manipulator dimensions always make a
   spatial scan, even when one of them is an angle.
-- **URANOS photon-energy scans** can be either a `.zip` (one 3-D volume
-  with photon energy / CIS on the depth axis, or a multi-region zip with
-  one 2-D region per hv) or one `.txt` file with a `[Region n]` per hv.
+- **URANOS photon-energy scans** can be a `.zip` (a zipped folder of per-hv
+  `.ibw` cuts with optional `*_LOGBOOK.txt` sidecars, a 3-D volume with
+  photon energy / CIS on the depth axis, or a multi-region `viewer.ini` zip
+  with one 2-D region per hv) or one `.txt` file with a `[Region n]` per hv.
   Each kinetic spectrum is referred to E_F by its own hv (`E_kin - hv + W`,
   W assumed 4.5 eV), and resampled onto the range they share when the
   referred windows differ. Run **kz map processing** to fit the real Fermi

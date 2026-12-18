@@ -77,6 +77,7 @@ Nothing in here imports Qt.
 from __future__ import annotations
 
 import configparser
+import io
 import os
 import re
 import struct
@@ -144,52 +145,59 @@ def _cstr(raw: bytes) -> str:
     return raw.split(b"\0", 1)[0].decode("latin-1").strip()
 
 
-def read_ibw(path: str) -> IgorWave:
-    """The header of a version-5 ``.ibw``. Raises ``ValueError`` on
-    anything else."""
-    with open(path, "rb") as f:
-        head = f.read(_BIN_HEADER + _WAVE_HEADER)
-        if len(head) < _BIN_HEADER + _WAVE_HEADER:
-            raise ValueError("too short for an Igor binary wave")
-        for order in "<>":
-            if struct.unpack(order + "h", head[:2])[0] == 5:
-                break
-        else:
-            raise ValueError("not a version-5 Igor binary wave")
-        (_v, _chk, wfm_size, formula_size, note_size, data_eunits_size
-         ) = struct.unpack(order + "hhiiii", head[:20])
-        dim_eunits = struct.unpack(order + "4i", head[20:36])
-        w = head[_BIN_HEADER:]
-        npnts, = struct.unpack(order + "i", w[12:16])
-        type_code, = struct.unpack(order + "h", w[16:18])
-        name = _cstr(w[28:60])
-        n_dim = struct.unpack(order + "4i", w[68:84])
-        sf_a = struct.unpack(order + "4d", w[84:116])
-        sf_b = struct.unpack(order + "4d", w[116:148])
-        data_units = _cstr(w[148:152])
-        dim_units = [_cstr(w[152 + 4 * i:156 + 4 * i]) for i in range(4)]
-        if type_code not in _IGOR_TYPES:
-            raise ValueError(f"unsupported Igor number type {type_code:#x}")
-        dtype = np.dtype(order + _IGOR_TYPES[type_code])
-        ndim = next((i for i, n in enumerate(n_dim) if n == 0), 4)
-        shape = tuple(int(n) for n in n_dim[:ndim]) or (int(npnts),)
-        if int(np.prod(shape)) != npnts:
-            raise ValueError("wave dimensions do not match its point count")
+def _read_ibw_stream(f, *, path: str = "", base_offset: int = 0) -> IgorWave:
+    """Parse a version-5 ``.ibw`` header from an open binary stream starting
+    at ``base_offset``."""
+    f.seek(base_offset)
+    head = f.read(_BIN_HEADER + _WAVE_HEADER)
+    if len(head) < _BIN_HEADER + _WAVE_HEADER:
+        raise ValueError("too short for an Igor binary wave")
+    for order in "<>":
+        if struct.unpack(order + "h", head[:2])[0] == 5:
+            break
+    else:
+        raise ValueError("not a version-5 Igor binary wave")
+    (_v, _chk, wfm_size, formula_size, note_size, data_eunits_size
+     ) = struct.unpack(order + "hhiiii", head[:20])
+    dim_eunits = struct.unpack(order + "4i", head[20:36])
+    w = head[_BIN_HEADER:]
+    npnts, = struct.unpack(order + "i", w[12:16])
+    type_code, = struct.unpack(order + "h", w[16:18])
+    name = _cstr(w[28:60])
+    n_dim = struct.unpack(order + "4i", w[68:84])
+    sf_a = struct.unpack(order + "4d", w[84:116])
+    sf_b = struct.unpack(order + "4d", w[116:148])
+    data_units = _cstr(w[148:152])
+    dim_units = [_cstr(w[152 + 4 * i:156 + 4 * i]) for i in range(4)]
+    if type_code not in _IGOR_TYPES:
+        raise ValueError(f"unsupported Igor number type {type_code:#x}")
+    dtype = np.dtype(order + _IGOR_TYPES[type_code])
+    ndim = next((i for i, n in enumerate(n_dim) if n == 0), 4)
+    shape = tuple(int(n) for n in n_dim[:ndim]) or (int(npnts),)
+    if int(np.prod(shape)) != npnts:
+        raise ValueError("wave dimensions do not match its point count")
 
-        f.seek(_BIN_HEADER + wfm_size + formula_size)
-        note = f.read(max(note_size, 0)).decode("latin-1")
-        extended = f.read(max(data_eunits_size, 0)).decode("latin-1")
-        data_units = extended.strip("\0 ") or data_units
-        units = []
-        for i in range(4):
-            text = f.read(max(dim_eunits[i], 0)).decode("latin-1").strip("\0 ")
-            units.append(text or dim_units[i])
+    f.seek(base_offset + _BIN_HEADER + wfm_size + formula_size)
+    note = f.read(max(note_size, 0)).decode("latin-1")
+    extended = f.read(max(data_eunits_size, 0)).decode("latin-1")
+    data_units = extended.strip("\0 ") or data_units
+    units = []
+    for i in range(4):
+        text = f.read(max(dim_eunits[i], 0)).decode("latin-1").strip("\0 ")
+        units.append(text or dim_units[i])
     return IgorWave(path=path, name=name, shape=shape,
                     start=tuple(sf_b[:len(shape)]),
                     delta=tuple(sf_a[:len(shape)]),
                     units=tuple(units[:len(shape)]), dtype=dtype,
-                    offset=_BIN_HEADER + _WAVE_HEADER, note=note,
-                    data_units=data_units)
+                    offset=base_offset + _BIN_HEADER + _WAVE_HEADER,
+                    note=note, data_units=data_units)
+
+
+def read_ibw(path: str) -> IgorWave:
+    """The header of a version-5 ``.ibw``. Raises ``ValueError`` on
+    anything else."""
+    with open(path, "rb") as f:
+        return _read_ibw_stream(f, path=path, base_offset=0)
 
 
 # --------------------------------------------------------------------------
@@ -542,12 +550,15 @@ def is_ses_ibw(path: str) -> bool:
     return "[SES]" in wave.note and len(wave.shape) >= 2
 
 
-def read_layout_ibw(path: str) -> Layout:
-    wave = read_ibw(path)
+def _layout_from_wave(wave: IgorWave, array, *, name: str = None,
+                      extra_info: dict = None) -> Layout:
     if len(wave.shape) < 2:
         raise ValueError("a one-dimensional wave is not a spectrum")
     sections = parse_ses_note(wave.note)
     info = _info(sections)
+    if extra_info:
+        for k, v in extra_info.items():
+            info.setdefault(k, v)
     info["ibw.wave"] = wave.name
     table = _run_mode_table(sections.get("Run Mode Information"))
     # C order: (chunks, layers, columns, rows) -> scanned axes slowest first.
@@ -563,8 +574,13 @@ def read_layout_ibw(path: str) -> Layout:
         # the motors is an angle (One Square steps the polar against Z).
         for dim in manipulator:
             dim.role = "position"
-    return _layout(wave.array(), wave.name, wave.axis(0), wave.units[0],
+    return _layout(array, name or wave.name, wave.axis(0), wave.units[0],
                    wave.axis(1), dims, info)
+
+
+def read_layout_ibw(path: str) -> Layout:
+    wave = read_ibw(path)
+    return _layout_from_wave(wave, wave.array())
 
 
 # --------------------------------------------------------------------------
@@ -584,7 +600,7 @@ def _ini(text) -> configparser.ConfigParser:
         text = _decode_ini(bytes(text))
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     parser = configparser.ConfigParser(strict=False, interpolation=None,
-                                       allow_no_value=True)
+                                       allow_no_value=True, delimiters=("=",))
     parser.optionxform = str
     parser.read_string(text)
     return parser
@@ -601,12 +617,15 @@ def _find_member(names: set, lower_map: dict, target: str,
                  prefix: str = "") -> str | None:
     if not target:
         return None
-    clean = target.strip().replace("\\", "/")
+    clean = target.strip().strip('"').strip("'").replace("\\", "/")
     while clean.startswith("./"):
         clean = clean[2:]
     if not clean:
         return None
+    base = os.path.basename(clean)
     candidates = [prefix + clean, clean] if prefix else [clean]
+    if base and base != clean:
+        candidates.extend([prefix + base, base] if prefix else [base])
     for cand in candidates:
         if cand in names:
             return cand
@@ -782,11 +801,98 @@ def _zip_regions(z: zipfile.ZipFile) -> list:
     return regions
 
 
+def _natural_key(text: str) -> list:
+    return [int(tok) if tok.isdigit() else tok.casefold()
+            for tok in re.split(r"(\d+)", text)]
+
+
+def _zip_ibw_members(z: zipfile.ZipFile) -> list:
+    """Valid ``.ibw`` member names inside a zip, naturally sorted, ignoring
+    macOS metadata entries."""
+    out = []
+    for name in z.namelist():
+        if name.endswith("/"):
+            continue
+        parts = name.split("/")
+        if any(p == "__MACOSX" or p.startswith("._") for p in parts):
+            continue
+        if name.lower().endswith(".ibw"):
+            out.append(name)
+    out.sort(key=_natural_key)
+    return out
+
+
+def _zip_member_data_offset(path: str, item: zipfile.ZipInfo) -> int:
+    with open(path, "rb") as f:
+        f.seek(item.header_offset)
+        local = f.read(30)
+    name_len, extra_len = struct.unpack("<HH", local[26:30])
+    return item.header_offset + 30 + name_len + extra_len
+
+
+def _read_zip_ibw(path: str, z: zipfile.ZipFile, member: str,
+                  *, load_data: bool = True) -> tuple:
+    """``(IgorWave, array_or_shape_source)`` for an ``.ibw`` inside a zip."""
+    item = z.getinfo(member)
+    if item.compress_type == zipfile.ZIP_STORED:
+        data_offset = _zip_member_data_offset(path, item)
+        with open(path, "rb") as f:
+            wave = _read_ibw_stream(f, path=path, base_offset=data_offset)
+        array = (wave.array() if load_data
+                 else _ShapeSource(tuple(reversed(wave.shape)), member))
+        return wave, array
+    raw = z.read(member)
+    wave = _read_ibw_stream(io.BytesIO(raw), path="", base_offset=0)
+    c_shape = tuple(reversed(wave.shape))
+    if load_data:
+        count = int(np.prod(wave.shape))
+        array = np.frombuffer(
+            raw, dtype=wave.dtype, offset=wave.offset, count=count
+        ).reshape(c_shape)
+    else:
+        array = _ShapeSource(c_shape, member)
+    return wave, array
+
+
+def _parse_uranos_logbook(text: str) -> dict:
+    """Extract beamline metadata from a URANOS ``*_LOGBOOK.txt`` sidecar."""
+    out = {}
+    for pattern, key in (
+        (r"Average sample temperature:\s*([-+]?\d+(?:\.\d+)?)",
+         "SampleTemperature_K"),
+        (r"Average cryostat temperature:\s*([-+]?\d+(?:\.\d+)?)",
+         "uranos.cryostat_temperature_K"),
+        (r"Average pressure:\s*([-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)",
+         "uranos.pressure_mbar"),
+        (r"Monochromator energy \[eV\]:\s*([-+]?\d+(?:\.\d+)?)",
+         "photon_energy_eV"),
+        (r"Beam current \[mA\]:\s*([-+]?\d+(?:\.\d+)?)",
+         "uranos.beam_current_mA"),
+        (r"Undulator gap:\s*([-+]?\d+(?:\.\d+)?)",
+         "uranos.undulator_gap"),
+        (r"Undulator phase:\s*([-+]?\d+(?:\.\d+)?)",
+         "uranos.undulator_phase"),
+    ):
+        match = re.search(pattern, text)
+        if match:
+            out[key] = float(match.group(1))
+    return out
+
+
 def is_ses_zip(path: str) -> bool:
     if not path.lower().endswith(".zip") or not zipfile.is_zipfile(path):
         return False
     with zipfile.ZipFile(path) as z:
-        return bool(_zip_regions(z))
+        if _zip_regions(z):
+            return True
+        for member in _zip_ibw_members(z):
+            try:
+                wave, _ = _read_zip_ibw(path, z, member, load_data=False)
+            except Exception:
+                continue
+            if "[SES]" in wave.note and len(wave.shape) >= 2:
+                return True
+    return False
 
 
 def _member_array(path: str, z: zipfile.ZipFile, member: str, shape,
@@ -799,11 +905,7 @@ def _member_array(path: str, z: zipfile.ZipFile, member: str, shape,
     expected_bytes = dt.itemsize * count
     if item.compress_type == zipfile.ZIP_STORED \
             and item.file_size == expected_bytes:
-        with open(path, "rb") as f:
-            f.seek(item.header_offset)
-            local = f.read(30)
-        name_len, extra_len = struct.unpack("<HH", local[26:30])
-        offset = item.header_offset + 30 + name_len + extra_len
+        offset = _zip_member_data_offset(path, item)
         return np.memmap(path, dtype=dt, mode="r", offset=offset, shape=shape)
     raw = z.read(member)
     if len(raw) < expected_bytes:
@@ -839,8 +941,9 @@ def _zip_region_meta(z: zipfile.ZipFile, region: _ZipRegion) -> dict:
 
 
 def read_layouts_zip(path: str, *, load_data: bool = True,
-                     only: str = None) -> dict:
-    """``{region name: Layout}`` for an SES map or multi-region zip.
+                     only: str = None, progress=None) -> dict:
+    """``{region name: Layout}`` for an SES map, multi-region zip, or
+    zipped collection of SES ``.ibw`` files.
 
     Pass ``load_data=False`` to read only the headers and shapes (for entry
     listing without decompressing ``.bin`` members), or ``only=<key>`` to
@@ -849,7 +952,8 @@ def read_layouts_zip(path: str, *, load_data: bool = True,
     layouts = {}
     seen_keys = set()
     with zipfile.ZipFile(path) as z:
-        for region in _zip_regions(z):
+        regions = _zip_regions(z)
+        for idx, region in enumerate(regions):
             meta = _zip_region_meta(z, region)
             if "width" not in meta or "height" not in meta:
                 continue
@@ -863,6 +967,8 @@ def read_layouts_zip(path: str, *, load_data: bool = True,
             seen_keys.add(key)
             if only is not None and key != only:
                 continue
+            if progress is not None and load_data:
+                progress(idx, len(regions), f"Reading {region.title}")
 
             width = int(float(meta["width"]))
             height = int(float(meta["height"]))
@@ -906,12 +1012,47 @@ def read_layouts_zip(path: str, *, load_data: bool = True,
                 dims = [_scan_dim(labels[2], axes[2], table, 0, (sizes[2],))]
             layouts[key] = _layout(array, region.bin_member, axes[0],
                                    labels[0], axes[1], dims, info)
+
+        if not layouts:
+            ibw_members = _zip_ibw_members(z)
+            namelist = z.namelist()
+            names = set(namelist)
+            lower_map = {n.casefold(): n for n in namelist}
+            for idx, member in enumerate(ibw_members):
+                stem = os.path.splitext(os.path.basename(member))[0]
+                key = stem
+                if key in seen_keys:
+                    n = 2
+                    while f"{stem} ({n})" in seen_keys:
+                        n += 1
+                    key = f"{stem} ({n})"
+                seen_keys.add(key)
+                if only is not None and key != only:
+                    continue
+                if progress is not None and load_data:
+                    progress(idx, len(ibw_members),
+                             f"Reading {os.path.basename(member)}")
+                try:
+                    wave, array = _read_zip_ibw(
+                        path, z, member, load_data=load_data)
+                except Exception:
+                    continue
+                if "[SES]" not in wave.note or len(wave.shape) < 2:
+                    continue
+                extra = {"zip.region": key}
+                log_member = _find_member(
+                    names, lower_map, f"{member[:-4]}_LOGBOOK.txt")
+                if log_member is not None:
+                    extra.update(_parse_uranos_logbook(
+                        _decode_ini(z.read(log_member))))
+                layouts[key] = _layout_from_wave(
+                    wave, array, name=member, extra_info=extra)
     return layouts
 
 
 def _is_zip_photon_energy_scan(layouts: dict) -> bool:
-    """Multi-region zip whose regions are 2-D cuts each taken at its own
-    photon energy (as URANOS saves hv scans)."""
+    """Multi-region / multi-ibw zip whose entries are 2-D cuts each taken at
+    its own photon energy (as URANOS saves hv scans)."""
     if len(layouts) <= 1:
         return False
     items = list(layouts.values())
@@ -925,8 +1066,18 @@ def _is_zip_photon_energy_scan(layouts: dict) -> bool:
                 and np.unique(np.round(hv, 4)).size == hv.size)
 
 
+def _cut_frame(layout: Layout, count: int) -> np.ndarray:
+    """Extract a 2-D ``(angle, energy)`` slice from either a 2-D ``.ibw``
+    layout or a 3-D ``depth == 1`` zip region layout."""
+    arr = np.asarray(layout.dataset[...], dtype=np.float32)
+    while arr.ndim > 2:
+        arr = arr[0]
+    return arr[:, :count]
+
+
 def _combine_zip_hv_scan(path: str, layouts: dict) -> Layout:
-    """Stack a multi-region zip's 2-D cuts into one ``kz_map`` layout."""
+    """Stack a multi-region or multi-``.ibw`` zip's 2-D cuts into one
+    ``kz_map`` layout."""
     items = list(layouts.values())
     hv = np.array([float(layout.info["photon_energy_eV"]) for layout in items],
                   dtype=float)
@@ -934,6 +1085,8 @@ def _combine_zip_hv_scan(path: str, layouts: dict) -> Layout:
     count = min(layout.energy.size for layout in items)
     info = dict(items[0].info)
     info.pop("zip.region", None)
+    if info.get("ses.Sample"):
+        info["title"] = info["ses.Sample"]
     info["ses.regions"] = len(items)
     if any(layout.energy.size != count for layout in items):
         info["energy_trimmed"] = (
@@ -946,8 +1099,7 @@ def _combine_zip_hv_scan(path: str, layouts: dict) -> Layout:
         first = axes[0]
         step = abs(first[1] - first[0]) if first.size > 1 else 1.0
         if all(np.max(np.abs(ax - first)) < 0.01 * step for ax in axes):
-            cube = np.stack([np.asarray(layout.dataset[0, :, :count],
-                                        dtype=np.float32) for layout in items])
+            cube = np.stack([_cut_frame(layout, count) for layout in items])
             energy = first
         else:
             low = max(float(ax.min()) for ax in axes)
@@ -961,8 +1113,7 @@ def _combine_zip_hv_scan(path: str, layouts: dict) -> Layout:
             cube = np.empty((len(items), angle.size, energy.size),
                             dtype=np.float32)
             for idx, (layout, ax) in enumerate(zip(items, axes)):
-                frame = np.asarray(layout.dataset[0, :, :count],
-                                   dtype=np.float32)
+                frame = _cut_frame(layout, count)
                 cube[idx] = _resample_energy(frame, ax, energy)
             info["energy_resampled"] = (
                 f"spectra resampled onto their common range, "
@@ -970,8 +1121,7 @@ def _combine_zip_hv_scan(path: str, layouts: dict) -> Layout:
         energies = None
         scale = "binding"
     else:
-        cube = np.stack([np.asarray(layout.dataset[0, :, :count],
-                                    dtype=np.float32) for layout in items])
+        cube = np.stack([_cut_frame(layout, count) for layout in items])
         energies = np.stack([np.asarray(layout.energy[:count], dtype=float)
                              for layout in items])
         energy = energies[0]
@@ -1010,6 +1160,15 @@ def ses_header(path: str) -> dict:
                 continue
             keys = _ses_section_keys(
                 parse_ses_note(_decode_ini(z.read(member))))
+            if keys:
+                return keys
+        # Zipped collection of SES .ibw files (e.g. URANOS hv-scan archive).
+        for member in _zip_ibw_members(z):
+            try:
+                wave, _ = _read_zip_ibw(path, z, member, load_data=False)
+            except Exception:
+                continue
+            keys = _ses_section_keys(parse_ses_note(wave.note))
             if keys:
                 return keys
     return {}
@@ -1165,7 +1324,8 @@ class SESLoader(Loader):
                     return [{"entry": "hv scan",
                              "kind": KIND_LABELS["kz_map"],
                              "name": f"{base} {hv.min():g}-{hv.max():g}eV",
-                             "title": items[0].info.get("title"),
+                             "title": (items[0].info.get("ses.Sample")
+                                       or items[0].info.get("title")),
                              "start_time": items[0].info.get("start_time")}]
                 rows = []
                 for region, layout in layouts.items():
@@ -1202,7 +1362,8 @@ class SESLoader(Loader):
                 return build_scan(self._own(layout), None)
             if entry in (None, "", "hv scan") \
                     and _is_zip_photon_energy_scan(meta):
-                layouts = read_layouts_zip(path, load_data=True)
+                layouts = read_layouts_zip(
+                    path, load_data=True, progress=progress)
                 try:
                     combined = _combine_zip_hv_scan(path, layouts)
                 finally:
