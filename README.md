@@ -9,6 +9,8 @@
 [CHANGELOG.md](CHANGELOG.md). For non-commercial use only; see the
 [terms of use](#terms-of-use-citation-and-licence).
 
+**Version 1.5.0 has been restructured. If you are installing from the ZIP file, please delete the previous version first instead of overwriting the existing folder.**
+
 A Python/PyQt5 program for ARPES data: browse the measurements of a
 beamtime, open them in their own windows, convert to momentum, cut, fit,
 process, compare with a band-structure calculation, and lay the results out
