@@ -168,6 +168,19 @@ plus selectable deflector geometry modes and optional photon-momentum correction
       Bravais lattices (`ORCC`, `ORCI`, `ORCF`, `MCL`, `MCLC`, `TRI`).
     - Regenerated all User Guide screenshots in `docs/images/` using
       `devtools/guide_screenshots.py` on synthetic demo data.
+  - **SOLARIS URANOS & Scienta SES `.zip` photon-energy scans:**
+    - `loader.formats.ses`, `loader.beamlines.solaris`: fixed loading of
+      URANOS `.zip` hv scans and multi-region zips against the beamline's Igor
+      loaders (`Zipped_data_loader.ipf`, `loadDimAndScales_2022.ipf`).
+      `viewer.ini` now parses semicolon-separated `region_list`/`channel_list`,
+      reads underscore axis scales (`width_offset`/`width_delta`/etc.) when
+      `Spectrum_*.ini` is absent, handles bare-CR/UTF-8-BOM/subfolder zips,
+      exposes every channel in a multi-channel region, honours `[SES]`
+      `Energy Scale=Binding` and `[Run Mode Information]` CIS photon energies,
+      stacks multi-region 2-D hv-scan zips into a `kz_map` on `E - E_F`,
+      avoids decompressing `.bin` members during `list_entries()`, and
+      recognises URANOS analyser serials when `Location` is left as the
+      `Scienta` default.
 
 ## 1.4 — 1.4.0 to 1.4.3, 2026-12-02 to 2026-12-17
 
