@@ -12,211 +12,194 @@ file is the record of how it got that way.
 
 ---
 
-## 1.4.3 — 2026-12-17
+## 1.5.0 — 2026-12-17
 
-The program can be made one's own: a guide, in English and Chinese, to
-reading a lab's own files and laying out the tool panel, with templates.
+A comprehensive physics, numerical-accuracy, concurrency, and performance pass
+across the crystal, spectral, momentum, processing, loader, and viewer modules,
+plus selectable deflector geometry modes and optional photon-momentum correction.
 
-- **Extending the program: a technical guide** (owner's request).
-  `docs/EXTENDING_en.md` and `docs/EXTENDING_zh.md`, apart from the user
-  guide, with screenshots and diagrams: how a file reaches a reader (`registry.detect`,
-  priorities), why a lab's reader needs no change to the main loader, where
-  its code goes (in `loader/beamlines/` with one line in
-  `_install_default_loaders`, or outside the program with a launcher of its
-  own), the quick way for Scienta SES (`SESLoader` + `claims`) and MBS
-  (`load_mbs` + the lamp's photon energy), and how to fill an `NxsScan`;
-  then how the tool panel is laid out (`TOOLS`, `TOOL_SECTIONS`) and the
-  places a new button touches, worked through on PyARPES's Richardson-Lucy
-  deconvolution as an example only (not added to the program; the licence
-  question is discussed). Templates, tried on synthetic files:
-  `docs/extending/templates/`. No change to the program itself.
+- **Momentum conversion geometry & photon-momentum correction:**
+  - `momentum.kspace`, `momentum.cutk`, Map/Cut k-conversion dialogs, and
+    `live.py`/`workspace.py`: added a 3-way **Deflector mode** selector
+    (`Polar (default)`, `Scienta DA30` radial electrostatic deflector per
+    Ishida & Shin RSI 89, 043903, and `MBS deflector` radially symmetric
+    electrostatic octupole deflector confirmed from A1Soft/CALIB#28 DEFL and
+    LAC calibration tables).
+  - `tools.constants`: centralized CODATA 2018 physical constants (`K0_PER_SQRT_EV`,
+    `A_CONST`, `K_PHOTON_PER_EV`, `K_B`, `BOHR_ANGSTROM`, `RYDBERG_EV`) shared
+    across `kspace`, `kzconv`, `bands`, `bandfiles`, `fermi`, and `process`.
+  - `momentum.kspace`, `momentum.cutk`, `momentum.kzconv`, and all three
+    k-conversion dialogs: added an optional **Photon momentum** checkbox
+    (off by default) with photon energy and incidence angle controls.
+- **Crystal, Brillouin-zone & band-comparison physics fixes:**
+  - `crystal.bz2d.reciprocal_vectors_2d`: reversed the cross products so the
+    2-D reciprocal basis satisfies `a_i · b_j = +2π δ_ij`.
+  - `crystal.bandfiles.read_hr`: preserve file order of `R` vectors within
+    chunked `np.unique` so Wannier90 degeneracy weights stay aligned; also
+    scan past degeneracy lines in `detect()` for large `_hr.dat` files and
+    handle lowercase Fortran `d` exponents and hyphenated `BANDGRID_3D`
+    headers in `read_bxsf()`.
+  - `crystal.bandfiles.read_spaghetti`: convert Wien2k momentum and path
+    distance from `bohr⁻¹` to `Å⁻¹`.
+  - `crystal.moire.hex_moire_lattice_fast` & `_mini_bz_rotation`: use the
+    exact heterobilayer period `a_top * a_bot / sqrt(a_top^2 + a_bot^2 - 2 a_top a_bot cos(theta))`
+    and `arctan2` for quadrant- and sign-safe rotations.
+  - `crystal.compare`: fixed azimuth rotation sign (`+source.rotation_deg`) in
+    `experiment_along_path()` and refined `symmetry_fold()` for trigonal (3-fold),
+    tetrahedral cubic (2-fold), and triclinic (1-fold) space groups.
+  - `crystal.spacegroups`: corrected centering of `Amm2`–`Aea2` (SG 38–41) from
+    `'C'` to `'A'`.
+  - `crystal.bands.named_path`: fixed index shifting when a path contains two
+    or more `|` jumps.
+- **Spectral analysis & momentum fixes:**
+  - `momentum.cutk.convert_cut(radial=True)`: interpolate negative and positive
+    `k_par` branches independently so `k_par = 0` is not misplaced at `k = 0`
+    and the `±|k_perp|` gap is never bridged.
+  - `momentum.kzconv.kz_bounds`: NaN-safe endpoint combination when one energy
+    endpoint has no real `k_z`.
+  - `spectra.peaks`: fixed peak area calculation when `fermi=True` (using
+    pre-convolution area factor), added Fermi cutoff to `LineFit.component()`,
+    added optional intrinsic `gaussian_width` to `"voigt"` profiles, and
+    replaced numerical `np.trapezoid` in `_area_factor` with the exact
+    closed-form Voigt integral via `wofz` (also restoring NumPy 1.x support).
+  - `spectra.dispersion.self_energy`: replaced Gaussian quadrature subtraction
+    with Olivero–Longbothum Voigt deconvolution and Jacobian error propagation
+    for Lorentzian MDC widths; optimized `suggest_bare_velocity()` to a 1-step
+    linear least-squares solve (~50× faster).
+  - `spectra.fermi`: switch `fermi_edge_model()` to direct Gaussian quadrature
+    when `kT > sigma`, include instrumental resolution in `divide_fermi()`
+    cutoff, and clarify `thermal_width` docstring.
+  - `spectra.corelevel` & `corelevel_table`: corrected inverted spin-orbit
+    doublets for `Na 2p` and `Co 3p`, incorporated `DOUBLET_RATIO` in doublet
+    partner scoring, respected `chemical_states` in higher-order lines, and
+    used the fitted kinetic Fermi level for Auger lines.
+  - `spectra.spin` & `spectra.pocket`: replaced the small-`P` instrumental
+    asymmetry approximation with exact `tanh((L+ - L-)/4)` averaged across all
+    magnetisation pairs, and propagated `area_error` into
+    `PocketSeries.fermi_velocity()`.
+- **Signal processing, loaders, concurrency & UI fixes:**
+  - `processing.process`: clamp Savitzky–Golay windows down on even-length
+    axes (preventing `ValueError`), respect descending axis sign for odd-order
+    derivatives, deduplicate and close `symmetry_operations()` under inversion
+    and mirrors, and vectorize `tougaard_background()` (100–1000× faster).
+  - `processing.volume`: optimized `sample_plane()` to interpolate only 1–2
+    adjacent 2-D slices instead of copying the full 3-D cube twice (100–500×
+    less memory), added `1e-9` boundary tolerance, and fixed `project_volume`
+    MIP mode returning `NaN` instead of `-inf` on empty rays.
+  - `ui.panels.kzconv` & `ui.panels.degrid`: fixed half-pixel `setRect` offset
+    on preview images so Brillouin-zone lines align accurately.
+  - `ui.panels.volume`: aligned 3-D gamma (`scaled ** gamma`) with 2-D viewers.
+  - `ui.common.crashguard`, `loader.scan`, `ui.viewers.widgets`: fixed
+    cross-thread `QTimer.singleShot(0, app, show)`, added `RLock` to
+    `HANDLES` and `NxsData`, added `copy=None` to `LazyCube`/`LazyArray.__array__`
+    for NumPy 2.0+, and fixed 1-D kinetic energy broadcasting in `to_kspace_cube`.
+  - `loader` & `agent`: guarded SES binding-energy sign negation, Diamond I09
+    explicit-eV `< 30` heuristic, CASSIOPEE descending energy axis bounds,
+    `workspace.shift_energy` cumulative `fitEF.ef_subtracted`, atomic `0o600`
+    creation for `agent_bridge.json`, C-level `np.fromstring` parsing in
+    `cassiopee.parse_scienta` and `bandfiles._line_chunks`, BLAS matmul in
+    `WannierModel._hamiltonians`, and display caching in `_for_display`.
+  - **VASP `ISPIN=2`, job lifecycle, NaN/axis edge cases, EPS & memmap cleanup:**
+    - `crystal.bandfiles`: preserved spin-down bands in `read_eigenval()` and
+      `read_procar()` for `ISPIN=2`, added `CONTCAR` fallback, snapped tiny
+      negative fractional coordinates before `mod 1.0`, and mapped `x2-y2`/
+      `z2`/`xy`/`yz`/`xz` orbital columns to `d`.
+    - `ui.common.jobs`, `ui.viewers.windows`, `ui.panels.process`,
+      `ui.panels.kzconv`, `app.py`: called `deleteLater()` on finished job Qt
+      objects, guarded `one_at_a_time` callbacks against deleted widgets,
+      prevented busy-job synchronous HDF5 fallback on the GUI thread,
+      snapshotted `kzconv` provenance settings at submission time, and cleared
+      unreferenced `current_data` in `free_memory()`.
+    - `processing.analysis`, `momentum.kzmap`, `processing.degrid`,
+      `processing.dataops`, `spectra.curves`, `spectra.fermi`: fixed descending
+      energy axes in `shift_bins()`/`fs_correction()`, removed out-of-bounds
+      edge smearing in `arbitrary_cut()`, hardened `kzmap` (`region_edc`,
+      `fit_levels` with `hv`, `align` NaN/zero-step guards), made `degrid`
+      NaN-safe with Hermitian notch taper and `(0, 2)` empty `_fundamentals`,
+      kept all-NaN blocks as `NaN` in `compress()` and `rebin()`, and required
+      finite `ef` error in `fit_channels()`.
+    - `tools.output.export`, `agent.server`, `loader.formats.ses`,
+      `loader.beamlines.cassiopee_spin`: enforced 7-bit ASCII escaping and
+      3-char hex colors in EPS export, marked file-writing MCP tools
+      (`get_profile`, `get_image`, `viewer_screenshot`) non-read-only and
+      fixed keyword forwarding in `convert_cut_to_k`/`convert_map_to_k`, and
+      closed/avoided `np.memmap` leaks during `list_entries()`.
+  - **Crystal fixes, UI rendering caches, momentum loop speedup & UI modularization:**
+    - `crystal.lattice`, `crystal.planecut`, `crystal.fermisurface`:
+      detected primitive rhombohedral-axes input in `primitive_vectors()`,
+      added orthogonality check with conventional-cell fallback in
+      `to_model_frame()`, and replaced 26-neighbour clipping with exact
+      `bz3d.face_planes` sequential Sutherland–Hodgman clipping.
+    - `ui.panels.figure_painter`, `ui.panels.figure_canvas`, `ui.panels.volume`,
+      `ui.viewers.widgets`: added bounded panel `QImage` cache and moved
+      `setMinimumSize` out of `paintEvent`, cached coloured 3-D slice
+      `QImage`s across interactive rotations, and folded `gamma` into the
+      256-entry colormap LUT.
+    - `momentum.kspace`, `momentum.kzconv`: pre-masked `convert_map()` to the
+      light cone before inverse trig with an affine fast path for uniform
+      angle axes; hoisted `alpha_index` and `hv`-step regularity checks out of
+      the energy loop in `to_kz_cube()` and added `rebin.box_filter`
+      anti-aliasing.
+    - **UI modularization:** split `figure.py` (`figure_painter`,
+      `figure_canvas`, `figure_tools`), `widgets.py` (`data_model`,
+      `export_dialog`, `controls`), and `windows.py` (`bz_dialog`,
+      `fermi_dialog`, `kconv_dialog`, `data_ops_dialog`) with full backwards-
+      compatible re-exports, and encapsulated `app.py` runtime state in
+      `app_state.AppController`.
+  - **Scientific colormaps, superconducting/spectral & DFT/crystal/spin extensions:**
+    - `tools.output.colormaps`, `ui.viewers.controls`, `ui.viewers.widgets`:
+      curated 16 publication-grade colormaps (`gray`, `viridis`, `inferno`,
+      `magma`, `plasma`, `cividis`, `bone`, `hot`, `copper`, `blackbody`,
+      `bluehot`, `blue`, `terrain`, `RdBu_r`, `coolwarm`, `redwhiteblue`) and
+      added display-only **Log** (`log10`) and **Sym** (zero-symmetric `-M..+M`)
+      toggles to `LevelBar`.
+    - `processing.process`, `spectra.peaks`, `processing.detector`: added
+      energy symmetrisation around `E_F` (`symmetrise_energy`), iterative
+      `lucy_richardson` deconvolution, `doniach_sunjic` and `fano` peak
+      profiles, superconducting `dynes_dos` / `fit_dynes_gap`, 2-D sub-pixel
+      FFT phase-correlation drift alignment (`subpixel_shift_2d`,
+      `align_frames_subpixel`), and `mcp_nonlinearity_correction`.
+    - `crystal.bandfiles`, `crystal.bands`, `crystal.bz2d`, `crystal.highsym`,
+      `spectra.spin`: added `read_vasprun` (`vasprun.xml`), `read_qe_bands`
+      (`bands.dat.gnu`), non-collinear `read_procar_spin`, spinor Wannier
+      `WannierModel.spin_expectation`, Popescu–Zunger `unfold_bands`,
+      arbitrary `(hkl)` 2-D `surface_brillouin_zone`, 3-D `rotate_spin_vector`,
+      and completed Setyawan–Curtarolo high-symmetry point tables for all 14
+      Bravais lattices (`ORCC`, `ORCI`, `ORCF`, `MCL`, `MCLC`, `TRI`).
+    - Regenerated all User Guide screenshots in `docs/images/` using
+      `devtools/guide_screenshots.py` on synthetic demo data.
+  - **SOLARIS URANOS & Scienta SES `.zip` photon-energy scans:**
+    - `loader.formats.ses`, `loader.beamlines.solaris`: fixed loading of
+      URANOS `.zip` hv scans and multi-region zips against the beamline's Igor
+      loaders (`Zipped_data_loader.ipf`, `loadDimAndScales_2022.ipf`).
+      `viewer.ini` now parses semicolon-separated `region_list`/`channel_list`,
+      reads underscore axis scales (`width_offset`/`width_delta`/etc.) when
+      `Spectrum_*.ini` is absent, handles bare-CR/UTF-8-BOM/subfolder zips,
+      exposes every channel in a multi-channel region, honours `[SES]`
+      `Energy Scale=Binding` and `[Run Mode Information]` CIS photon energies,
+      stacks multi-region 2-D hv-scan zips into a `kz_map` on `E - E_F`,
+      avoids decompressing `.bin` members during `list_entries()`, and
+      recognises URANOS analyser serials when `Location` is left as the
+      `Scienta` default.
 
-- **The README says so**: a section, *Make it your own*, on adding a lab's
-  reader and rearranging or extending the tool panel, pointing to the guide.
+## 1.4 — 1.4.0 to 1.4.3, 2026-12-02 to 2026-12-17
 
-## 1.4.2 — 2026-12-08
+Non-ARPES dataset guards, SPEM drag-box and cursor integration, ANTARES Python
+Control support, and the technical extending guide.
 
-The pictures' right-click menu keeps only what is used there, axes are
-swapped as a dataset operation, and the core-level check takes its peaks by
-hand and guesses the elements in a window of its own.
-
-- **ANTARES photon-energy scans: the measured Fermi level** (2026-12-16).
-  ANTARES Python Control now moves the energy window with hv and, with a
-  gold Fermi-edge calibration, records each frame's Fermi edge
-  (``Fermi_level_KE``; also ``Energy_shift_eV``). When every frame has it,
-  the frames are referred to it instead of to the assumed 4.5 eV work
-  function (a monochromator a little off no longer tilts the bands across
-  hv), and the work function handed to the k_z conversion is the mean
-  measured hv - E_F. Files without it, all the older ones, are read exactly
-  as before. Tests: ``test/loaders/test_antares_phd.py``.
-
-- **The right-click menu** (owner's request) holds the readout cursor and
-  the pop-out only. *View all* is gone (no drag moves the data any more);
-  *Export* moved to each viewer's **Functions → Export** (Data, Image, Axes
-  only; asking which panel where a window has several) and to a pop-out's
-  *Export* button -- it was not dropped, since the figure composer does not
-  keep guide lines, the BZ overlay or EPS axes; *Remove the box* is gone:
-  a single click on the picture dismisses a SPEM box, as on a desktop.
-- **SPEM: moving the cursor leaves a box's integration** (owner's
-  request). A spectrum summed over a box on the map gives way to the
-  spectrum at the cursor as soon as the cursor goes to another pixel, and a
-  map integrated over a box on the spectrum gives way to the full map when
-  the spectrum's readout cursor moves; the right-click entries that did it
-  (*Spectrum at the cursor again*, *Full map again*) are gone.
-- **Right-click → Integrate around the cursor** (owner's request), a
-  tick-box just under *Readout cursor*, greyed while the cursor is off, and
-  set by dragging rather than typing: ticked, a window two points (two
-  pixels) either way appears around the cursor. On a cut the EDC and MDC
-  are summed over it, the edges of the shaded bands dragged to widen or
-  narrow it; on a SPEM spatial map the spectrum is summed over the pixels
-  in a dashed box with eight handles, dragged to resize it about the cursor
-  and snapped to whole pixels. The window follows the cursor; unticked,
-  the single point again. Not on a map's pictures.
-- **A SPEM scan stopped part-way opens as far as it went** (owner's
-  request): only its complete rows (or columns, for a scan along y) are
-  kept -- the line being measured and the empty ones after it are left out
-  at load, as the empty steps of a map already were, and the status bar
-  says so. A spatial line loses only its empty steps. Read untrimmed, a sum
-  over a region reaching unmeasured (NaN) pixels is the sum of the measured
-  ones rather than NaN.
-- **The wheel zooms out no further than the whole picture** (owner's
-  request): zoomed out all the way, a plot is exactly as it opened, and no
-  blank shows beyond the data's edges -- before, it shrank to a speck that
-  was hard to zoom back to.
-- **Swap axes** (owner's request) replaces the spatial map's *Swap X Y*: in
-  the Datasets box, for any dataset, it exchanges any two axes (values,
-  axis values and labels) into a new row; for agents `L.swap_axes`.
-- **Core-level check, redesigned** (owner's request):
-  - the elements are no longer asked for on opening, only the Fermi level
-    (the dialog comes with E_F fitted on the edge, or hν − W, to check);
-    then the raw angle-integrated EDC is shown on the binding-energy scale
-    -- the automatic peak search and assignment, which often went wrong,
-    are no longer run;
-  - peaks are marked by hand only: *Click to add peak* (refined by a local
-    fit), then dragged to move; typing an energy and *Add* is gone. A
-    peak's line runs up to the spectrum only, with its label above the
-    peak, not across the whole plot;
-  - a separate **Elements** window, beside it, guesses the elements from
-    the marked peaks: the sample's elements are typed there, so the others
-    read as contamination; spin-orbit doublets count -- both components of a
-    2p, 3p, 3d, 4f... marked add to the element, a partner that should be
-    in the window and is not marked counts against it. The sample's levels
-    on the plot, the chemical states and the peak table moved there, and
-    the old *Comparison* panel is gone;
-  - the **zoom window** fits every peak of its range together (one
-    Gaussian each on a sloping background; with none marked, the maxima of
-    the second derivative are the starts), lists centres, widths and areas,
-    can move the marked peaks to the fitted centres, and sends the range
-    and its fit to the **main list** (an EDC row: data, fit, background and
-    one channel per peak) or to the **figure composer**;
-  - the window is narrower and can be resized freely;
-  - for agents: `L.guess_elements` and `L.fit_core_levels`
-    (`tools.spectra.corelevel.guess_elements` and `fit_multiplet`).
-- The user guides (§2, §3, §4, §8) say so.
-- **ANTARES: the spatial lens mode** (2026-12-11, owner's request). In the
-  MBS analyser's spatial lens mode `L4MSpat5`, the detector axis along the
-  slit is a position on the sample in mm (A1Soft's lens table:
-  `Position(mm)`, +-2.5 mm), not an emission angle; it was labelled
-  *Angle along slit* for every file, and a k conversion would have taken
-  millimetres for degrees. The ANTARES reader now reads
-  `ANTARES/MBSAcquisition_1/slit_axis` and `xscale_name` (written by ANTARES
-  Python Control since 2026-12-11), else the lens mode (a name with "spat"):
-  in a spatial mode that axis is *Position along slit (mm)* (Cut, Map, SPEM,
-  photon-energy scans; DeflX stays an angle), the info table has `SlitAxis`,
-  and the k conversion is refused with the reason (`scan.no_angle_axis`).
-  Angle-mode files, COOX's included, read as before
-  (`antares.slit_axis`).
-- **ANTARES: scans of the beamline optics** (2026-12-11, owner's request).
-  ANTARES Python Control's *Beamline scan* (staff) scans any motor of the
-  beamline optics (M1, slits, monochromator, Wolter mirrors, pinhole...)
-  against any detectors (the MCP, the photodiodes, any Tango attribute), each
-  a `data_NN` named by its Tango attribute. Their axes and sensors are now
-  titled as the beamline names them -- *Grating Rx (UU)*, *Diode CX0*, *MCP
-  (CX0)* -- instead of the last part of the Tango path
-  (`antares.ANTARES_DEVICE_NAMES`), and in the file list each sensor of a
-  two-motor scan of sensors is a row titled by its sensor (*Diode C05
-  against M1 (A+B+C)*), not three rows with the file's one title. Both only
-  in the files of ANTARES Python Control (their `creator` attribute): COOX's
-  files read exactly as before -- checked on every ANTARES file of the test
-  suite, read by the version before and after (same rows, kinds, labels,
-  shapes and data; only the spatial-lens-mode files differ, as intended).
-
-## 1.4.1 — 2026-12-08
-
-The integration box of a spatial scan is drawn with the mouse and applied
-from the right-click menu, and the mouse no longer drags the data.
-
-- **SPEM: the box is drawn by dragging** (owner's request). On the spatial map and on its spectrum a
-  left drag draws the integration box as a desktop selection does (a dashed,
-  see-through rectangle with no grips; a new drag replaces it), the
-  picture's right-click menu applies it, and once used it disappears: *Update the spectrum with this box* /
-  *Update the map with this box*, *Spectrum at the cursor again* / *Full map
-  again*, *Remove the box*. The old row above each picture (the *Selection
-  box* checkbox, the typed corners, Refresh and Reset) is gone, and so is
-  its class (`SelectionBar`, replaced by `DragBox`).
-- **No drag moves the data** (owner's request). Everywhere in the
-  viewers a drag -- left (pan), right (stretch), middle, or on an axis --
-  no longer moves the data, which used to slide the picture to odd axis
-  ranges that only *View all* brought back; the wheel is the one way to
-  zoom. Cursors and lines on a picture are dragged as before.
-- The user guides (§3.1, §3.7, §5) say so.
-
-## 1.4.0 — 2026-12-02
-
-Data that is not an angle-resolved cut or map is now recognised as such,
-and refused by the tools that would give it a meaning it does not have; an
-EDC-based SPEM opens as the x–y–energy map it is.
-
-- **Values recorded at every scan point** (2026-12-07; ANTARES Python
-  Control's new *Data format* can read any Tango attribute -- the sample
-  temperature, the ring current -- at every point, as the SOLEIL ScanServer
-  did). The ANTARES reader gives them as `scan.per_point`, a table with one
-  row per point measured (the point number, the scanned positions, then each
-  value; `scan_data/data_NN` marked `recorded`, and the marked values of each
-  frame of a photon-energy scan), and one `PerPoint.<attribute>` row each in
-  the metadata (`first..last`, min, max, points). **Experiment info** has a
-  *Per-point values...* button (enabled only when there are some) opening
-  the table in a window of its own, with a CSV export; agents read it with
-  `L.per_point`. The **experiment log**'s temperature column (T /K) writes
-  `first..last` when the temperature was recorded at every point, the
-  single value otherwise. The single value at the start stays in the
-  ANTARES group (Python Control writes it there too), so Experiment info's
-  fields and the log's other columns are unchanged, and COOX's files read
-  exactly as before.
-- **Not every 2-D or 3-D dataset is a cut or a map** (a bug found while
-  reading the files of ANTARES Python Control): an image of a sensor
-  against two motors, the EDCs of a motor scan, a momentum-microscope
-  detector image, a constant-energy or spatial slice saved to the list --
-  all were shown as cuts or maps, and k conversion and the Fermi-edge
-  tools took them as angle × energy. A reader now says what a dataset's
-  axes are not (`scan.no_angle_axis`, `scan.no_energy_axis`, with the
-  reason; kept by everything derived from it), and
-  `loader.registry.k_conversion_problem` / `energy_axis_problem` are asked
-  by every route in: the cut and map k conversions (window, launcher,
-  agent workspace), the Fermi edge fit and the Fermi-surface correction
-  (window, `L.fermi_edge_search`, `L.fs_correction`, workspace
-  `fermi_edge`). A cut whose first axis is in mm, µm, nm or pixels is
-  refused as well, and a map whose first axis is not an angle
-  (`axis0.role`), as before. Data that says nothing -- every file read
-  before, ANTARES's cuts and maps among them -- works as it did.
-- **Marked by their readers:** ANTARES sensor images (both flags), the
-  EDCs of an ANTARES Python Control scan (no angle axis), Diamond I09's
-  detector images (both) and momentum-microscope maps (no angle axis);
-  slices saved from a constant-energy contour (no energy axis) or a
-  spatial map (both).
-- **PIX / PIY of a scan that does not move them** (a deflector cut such as
-  `S2_2026-12-03_06-25-55`): the COOX files keep the piezo stage in a plain
-  `ANTARES/PI/PI_X`, `PI_Y`, `PI_Z` group, which was not read. It now is
-  (`fine_x/y/z`, micrometres, as from `i12-m-cx1-ex-pi`, which wins when
-  both exist), so the metadata and the Auto experiment log's PIX / PIY
-  columns are filled for every ANTARES scan.
-- **An EDC-based SPEM is a map** (x, y, energy; `<entry>#edc`, the first
-  axis a position): ANTARES Python Control kept a two-motor scan's EDCs
-  flat, in the order measured, where nothing read them; it now writes them
-  on the grid [x][y][energy], and both layouts open here (the first files
-  placed by each point's own `ix` / `iy`). A one-motor scan's EDCs remain a
-  cut, motor × energy. The motors' read-backs (`x_read`, `y_read`), which
-  the srv had written as sensors, are no longer listed as images.
+- **1.4.3** (2026-12-17): added `docs/EXTENDING_en.md`, `docs/EXTENDING_zh.md`,
+  and templates (`docs/extending/templates/`) for lab-specific readers and tool
+  panel extensions.
+- **1.4.2** (2026-12-08 to 2026-12-16): simplified picture right-click menus,
+  added *Integrate around the cursor*, axis-swap dataset operation, manual
+  core-level peak picking, ANTARES spatial lens mode and beamline-optics scans,
+  and ANTARES per-frame `Fermi_level_KE` reference.
+- **1.4.1** (2026-12-08): drag-to-draw SPEM integration box (`DragBox`) and
+  disabled mouse-drag panning in viewers (wheel zoom only).
+- **1.4.0** (2026-12-02 to 2026-12-07): non-angle/non-energy dataset guards
+  (`no_angle_axis`, `no_energy_axis`), per-point recorded Tango values in
+  ANTARES (`scan.per_point`), COOX piezo stage `PIX`/`PIY`, and EDC-based SPEM
+  maps.
 
 ## 1.3 — 1.3.0 to 1.3.6, 2026-11-02 to 2026-12-02
 

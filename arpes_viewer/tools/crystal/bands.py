@@ -49,7 +49,7 @@ __all__ = ["BandGrid", "WannierModel", "BandPath", "sample_path", "kz_on_sphere"
            "node_line", "follow_band"]
 
 #: k (Å⁻¹) = K_PER_SQRT_EV * sqrt(E_kin (eV)) for a free electron
-K_PER_SQRT_EV = 0.5123167
+from arpes_viewer.tools.constants import K0_PER_SQRT_EV as K_PER_SQRT_EV
 #: k² (Å⁻²) = KZ_FACTOR * E (eV)
 KZ_FACTOR = K_PER_SQRT_EV ** 2
 
@@ -180,7 +180,8 @@ class WannierModel(_Everywhere):
     def _hamiltonians(self, k_points):
         frac = self.fractional(k_points)
         phase = np.exp(2j * np.pi * frac @ self.R.T) / self.degeneracy   # (N, M)
-        return np.einsum("nm,mab->nab", phase, self.H)
+        nw = self.H.shape[1]
+        return (phase @ self.H.reshape(len(self.R), -1)).reshape(len(phase), nw, nw)
 
     def diagonalise(self, k_points):
         h = self._hamiltonians(k_points)
@@ -195,6 +196,64 @@ class WannierModel(_Everywhere):
         index = self.groups.get(name) or [self.orbital_names.index(name)]
         _values, vectors = self.diagonalise(k_points)
         return (np.abs(vectors[:, index, :]) ** 2).sum(axis=1).T
+
+    def spin_expectation(self, k_points, *, interleaved: bool = True):
+        """Spin expectation values ``(sx, sy, sz)`` = ``<psi_nk | sigma_a | psi_nk>``
+        for a spinor Wannier90 Hamiltonian (even number of orbitals).
+
+        ``interleaved=True`` assumes basis ordering ``(orb0_up, orb0_dn, ...)``;
+        ``interleaved=False`` assumes block ordering ``(up..., dn...)``.
+        Returns ``(sx, sy, sz)``, each shaped ``(n_bands, n_k)``.
+        """
+        n_orb = self.n_orbitals
+        if n_orb % 2 != 0:
+            raise ValueError(f"spin_expectation requires an even number of orbitals, got {n_orb}")
+        _values, vectors = self.diagonalise(k_points)  # (n_k, n_orb, n_bands)
+        if interleaved:
+            up = vectors[:, 0::2, :]
+            dn = vectors[:, 1::2, :]
+        else:
+            half = n_orb // 2
+            up = vectors[:, :half, :]
+            dn = vectors[:, half:, :]
+        # <psi|sigma_x|psi> = 2 Re(sum up* dn), <sigma_y> = 2 Im(sum up* dn), <sigma_z> = sum (|up|^2 - |dn|^2)
+        cross = np.sum(np.conj(up) * dn, axis=1)
+        sx = (2.0 * np.real(cross)).T
+        sy = (2.0 * np.imag(cross)).T
+        sz = np.sum(np.abs(up) ** 2 - np.abs(dn) ** 2, axis=1).T
+        return sx, sy, sz
+
+
+def unfold_bands(k_prim_frac, supercell_matrix, energies_sc,
+                 weights_sc=None, *, energy_grid=None, broadening: float = 0.05):
+    """Unfold supercell bands back into the primitive Brillouin zone.
+
+    Maps primitive fractional k-points ``k_prim_frac`` (N, 3) to supercell
+    fractional coordinates ``k_sc = (k_prim_frac @ M.T) % 1.0`` where ``M`` is
+    the integer (3, 3) supercell matrix.
+
+    - If ``energy_grid`` is None, returns ``(k_sc_frac, energies_sc, weights)``.
+    - If ``energy_grid`` is given (1-D array), returns the broadened unfolded
+      spectral function ``A(k, E)`` shaped ``(N, len(energy_grid))``.
+    """
+    k_p = np.asarray(k_prim_frac, dtype=float)
+    M = np.asarray(supercell_matrix, dtype=float)
+    if M.shape != (3, 3):
+        raise ValueError(f"supercell_matrix must be (3, 3), got {M.shape}")
+    k_sc = np.mod(np.round(k_p @ M.T, 12), 1.0)
+    e_sc = np.asarray(energies_sc, dtype=float)
+    if weights_sc is None:
+        w = np.ones_like(e_sc) / max(abs(float(np.linalg.det(M))), 1.0)
+    else:
+        w = np.asarray(weights_sc, dtype=float)
+    if energy_grid is None:
+        return k_sc, e_sc, w
+    e_grid = np.asarray(energy_grid, dtype=float)
+    eta = max(float(broadening), 1e-6)
+    # A(k, E) = sum_m w_{m,k} * (eta/pi) / ((E - E_{m,k})^2 + eta^2)
+    diff = e_grid[None, None, :] - e_sc.T[:, :, None]  # (N, n_bands, n_E)
+    lorentz = (eta / np.pi) / (diff ** 2 + eta ** 2)
+    return np.sum(w.T[:, :, None] * lorentz, axis=1)
 
 
 @dataclass
@@ -285,17 +344,17 @@ def named_path(params, text: str, step: float = 0.01):
     k, distance, ticks = sample_path(points, names, step)
     if jumps:
         # remove the segments that were jumps: they have no length
+        # iterate from the end so earlier indices stay valid as ticks shrink
         keep = np.ones(len(k), dtype=bool)
         edges = np.searchsorted(distance, [t[0] for t in ticks])
-        for j in jumps:
+        for j in reversed(jumps):
             lo, hi = edges[j], edges[j + 1]
             keep[lo + 1:hi] = False
             shift = ticks[j + 1][0] - ticks[j][0]
             distance[hi:] -= shift
-            ticks = (ticks[:j + 1] + [(ticks[j + 1][0] - shift,
-                                       f"{ticks[j][1]}|{ticks[j + 1][1]}")]
+            ticks = (ticks[:j] + [(ticks[j][0],
+                                   f"{ticks[j][1]}|{ticks[j + 1][1]}")]
                      + [(d - shift, t) for d, t in ticks[j + 2:]])
-            ticks.pop(j)
         k, distance = k[keep], distance[keep]
     return k, distance, ticks
 

@@ -57,7 +57,7 @@ __all__ = ["companion_files", "read", "read_bxsf", "write_bxsf", "read_hr", "wri
            "read_matlab_grid", "detect", "survey", "split_groups", "join_pieces",
            "formats_for", "GOALS", "FORMATS"]
 
-BOHR = 0.529177210903
+from arpes_viewer.tools.constants import BOHR_ANGSTROM as BOHR
 
 #: what the user wants of a calculation, and what it takes:
 #: "dispersion" (E against k: along a path, or along a measured cut),
@@ -200,8 +200,9 @@ def read_bxsf(path: str, k_scale: float = 1.0, fermi=None, progress=None):
     with open(path, encoding="utf-8", errors="replace") as handle:
         text = handle.read()
     match = re.search(r"Fermi\s+Energy\s*:\s*([-+0-9.eEdD]+)", text)
-    file_fermi = float(match.group(1).replace("D", "E")) if match else 0.0
-    block = re.search(r"BEGIN_BANDGRID_3D\w*(.*?)END_BANDGRID_3D", text, re.S | re.I)
+    file_fermi = (float(match.group(1).replace("D", "E").replace("d", "E"))
+                  if match else 0.0)
+    block = re.search(r"BEGIN_BANDGRID_3D[^\n]*\n(.*?)END_BANDGRID_3D", text, re.S | re.I)
     if block is None:
         raise ValueError("no BANDGRID_3D block in the file")
     lines = [line.strip() for line in block.group(1).splitlines() if line.strip()]
@@ -299,8 +300,11 @@ def read_hr(path: str, lattice=None, fermi=None, progress=None):
         for rows, read_bytes in _line_chunks(handle, 200000):
             done += read_bytes
             R = rows[:, :3].astype(int)
-            unique, inverse = np.unique(R, axis=0, return_inverse=True)
-            places = np.array([order.setdefault(tuple(r), len(order)) for r in unique])
+            unique, first_idx, inverse = np.unique(
+                R, axis=0, return_index=True, return_inverse=True)
+            for idx in np.argsort(first_idx):
+                order.setdefault(tuple(unique[idx]), len(order))
+            places = np.array([order[tuple(r)] for r in unique])
             H[places[inverse.ravel()], rows[:, 3].astype(int) - 1,
               rows[:, 4].astype(int) - 1] = rows[:, 5] + 1j * rows[:, 6]
             if progress:
@@ -446,7 +450,8 @@ def read_spaghetti(path: str, fermi: float = 0.0):
     if not bands:
         raise ValueError("no bands in the file")
     first = np.array(bands[0])
-    distance = first[:, 3]
+    # Wien2k writes kx, ky, kz and the path distance in bohr^-1 (a0^-1).
+    distance = first[:, 3] / BOHR
     energies = np.array([np.array(b)[:, 4] for b in bands if len(b) == len(first)])
     labels = []
     klist = os.path.splitext(path)[0] + ".klist_band"
@@ -458,8 +463,8 @@ def read_spaghetti(path: str, fermi: float = 0.0):
                 name = line[:10].strip()
                 if name and index < len(distance):
                     labels.append((float(distance[index]), _greek(name)))
-    return BandPath(distance, energies, labels, k=first[:, :3], fermi=fermi,
-                    name=os.path.basename(path))
+    return BandPath(distance, energies, labels, k=first[:, :3] / BOHR,
+                    fermi=fermi, name=os.path.basename(path))
 
 
 # --------------------------------------------------------------------------
@@ -532,26 +537,43 @@ def read_eigenval(path: str, lattice=None, fermi=None, procar: bool = True):
     folder = os.path.dirname(os.path.abspath(path))
     with open(path, encoding="utf-8", errors="replace") as handle:
         lines = handle.read().splitlines()
+    header0 = lines[0].split()
+    ispin = int(header0[3]) if len(header0) >= 4 else 1
     _nelect, nk, nb = (int(v) for v in lines[5].split()[:3])
-    k_frac, energies = [], []
+    k_frac, energies_up, energies_dn = [], [], []
     position = 6
     for _k in range(nk):
         while not lines[position].strip():
             position += 1
         k_frac.append([float(v) for v in lines[position].split()[:3]])
         position += 1
-        row = []
+        row_up, row_dn = [], []
         for _b in range(nb):
-            row.append(float(lines[position].split()[1]))
+            parts = lines[position].split()
+            row_up.append(float(parts[1]))
+            if ispin == 2 and len(parts) >= 3:
+                row_dn.append(float(parts[2]))
             position += 1
-        energies.append(row)
+        energies_up.append(row_up)
+        if row_dn:
+            energies_dn.append(row_dn)
     k_frac = np.array(k_frac)
-    energies = np.array(energies).T                      # (bands, nk)
+    if energies_dn and len(energies_dn) == nk:
+        energies = np.vstack([np.array(energies_up).T, np.array(energies_dn).T])
+    else:
+        energies = np.array(energies_up).T               # (bands, nk)
+    n_bands_total = energies.shape[0]
     if lattice is None:
-        try:
-            lattice, species, counts = read_poscar(os.path.join(folder, "POSCAR"))
-        except OSError:
-            raise ValueError("the cell is needed: put POSCAR beside EIGENVAL") from None
+        loaded_cell = None
+        for cell_name in ("POSCAR", "CONTCAR"):
+            try:
+                loaded_cell = read_poscar(os.path.join(folder, cell_name))
+                break
+            except OSError:
+                continue
+        if loaded_cell is None:
+            raise ValueError("the cell is needed: put POSCAR or CONTCAR beside EIGENVAL")
+        lattice, species, counts = loaded_cell
     else:
         species, counts = [], []
     b = reciprocal_of(lattice)
@@ -562,6 +584,9 @@ def read_eigenval(path: str, lattice=None, fermi=None, procar: bool = True):
     if procar and os.path.exists(os.path.join(folder, "PROCAR")):
         try:
             weights = read_procar(os.path.join(folder, "PROCAR"), species, counts)
+            # Only attach weights matching the band count of EIGENVAL
+            weights = {k: v for k, v in weights.items()
+                       if v.shape == (n_bands_total, nk)}
         except (ValueError, IndexError):
             weights = {}
     line_mode = _kpoints_labels(folder)
@@ -586,42 +611,61 @@ def read_eigenval(path: str, lattice=None, fermi=None, procar: bool = True):
         return BandPath(distance, energies, labels, k=k_cart, fermi=fermi,
                         weights={k: v for k, v in weights.items()},
                         name=os.path.basename(path))
-    # a grid: the fractional coordinates must fill a regular mesh
-    axes = [np.unique(np.round(np.mod(k_frac[:, i], 1.0), 6)) for i in range(3)]
+    # a grid: round before mod 1.0 so -1e-16 snaps to 0.0 rather than 1.0
+    wrapped = [np.mod(np.round(k_frac[:, i], 6), 1.0) for i in range(3)]
+    axes = [np.unique(w) for w in wrapped]
     n = [len(a) for a in axes]
     if int(np.prod(n)) != nk:
         raise ValueError("EIGENVAL holds a k mesh reduced by symmetry; run "
                          "with ISYM = 0 for the full zone, or export a .bxsf")
-    index = [np.searchsorted(axes[i], np.round(np.mod(k_frac[:, i], 1.0), 6))
-             for i in range(3)]
-    values = np.zeros((nb, *n))
+    index = [np.searchsorted(axes[i], wrapped[i]) for i in range(3)]
+    values = np.zeros((n_bands_total, *n))
     values[:, index[0], index[1], index[2]] = energies
     grid_weights = {}
     for key, w in weights.items():
-        arr = np.zeros((nb, *n))
+        arr = np.zeros((n_bands_total, *n))
         arr[:, index[0], index[1], index[2]] = w
         grid_weights[key] = arr
     return BandGrid(b, values, origin=[a[0] for a in axes], fermi=fermi,
                     weights=grid_weights, name=os.path.basename(path))
 
 
+def _procar_orbital_shell(name: str) -> str:
+    """Map a VASP PROCAR column name (e.g. 's', 'py', 'dxy', 'x2-y2', 'z2',
+    'fxyz') to its angular-momentum shell letter ('s', 'p', 'd', 'f')."""
+    low = name.strip().lower()
+    if low == "s":
+        return "s"
+    if low.startswith("p"):
+        return "p"
+    if low.startswith("f"):
+        return "f"
+    if low.startswith("d") or low in ("xy", "yz", "xz", "z2", "x2-y2", "x2"):
+        return "d"
+    return low[:1] or "s"
+
+
 def read_procar(path: str, species=(), counts=()):
     """Orbital and atomic character from a ``PROCAR``: weights named
     ``"<element> <s/p/d/f>"`` (or ``"ion<i> ..."`` without POSCAR species),
-    each ``(bands, k points)``, normalised by the band's total. A
-    spin-orbit file's magnetisation blocks are skipped."""
+    each ``(bands, k points)``, normalised by the band's total. Supports
+    both ``ISPIN=1`` and ``ISPIN=2`` (stacking spin-up then spin-down bands);
+    a spin-orbit file's magnetisation blocks are skipped."""
     with open(path, encoding="utf-8", errors="replace") as handle:
         text = handle.read()
-    header = re.search(r"# of k-points:\s*(\d+)\s+# of bands:\s*(\d+)\s+# of ions:\s*(\d+)", text)
-    if header is None:
+    headers = list(re.finditer(
+        r"# of k-points:\s*(\d+)\s+# of bands:\s*(\d+)\s+# of ions:\s*(\d+)", text))
+    if not headers:
         raise ValueError("not a PROCAR")
-    nk, nb, nions = (int(v) for v in header.groups())
+    nk, nb, nions = (int(v) for v in headers[0].groups())
+    nspin = 2 if len(headers) >= 2 else 1
     owner = []
     for element, count in zip(species, counts):
         owner.extend([element] * count)
     while len(owner) < nions:
         owner.append(f"ion{len(owner) + 1}")
     sums = {}
+    spin_block = -1
     k_index = -1
     band_index = -1
     columns = None
@@ -629,29 +673,191 @@ def read_procar(path: str, species=(), counts=()):
     i = 0
     while i < len(lines):
         line = lines[i]
-        if line.strip().startswith("k-point"):
+        stripped = line.strip()
+        if "# of k-points:" in stripped:
+            spin_block += 1
+            k_index = -1
+            band_index = -1
+        elif stripped.startswith("k-point"):
             k_index += 1
-        elif line.strip().startswith("band"):
-            band_index = int(line.split()[1]) - 1
-        elif line.strip().startswith("ion") and band_index >= 0:
-            columns = line.split()[1:-1]
+            if k_index >= nk:
+                spin_block = min(spin_block + 1, nspin - 1)
+                k_index = 0
+        elif stripped.startswith("band"):
+            band_index = int(stripped.split()[1]) - 1
+        elif stripped.startswith("ion") and band_index >= 0 and 0 <= k_index < nk:
+            columns = stripped.split()[1:-1]
             rows = []
             for j in range(1, nions + 1):
                 rows.append([float(v) for v in lines[i + j].split()[1:-1]])
             i += nions + 1
             # the first table after "band" is the total; skip the rest
             totals = np.array(rows)
+            b_slot = max(spin_block, 0) * nb + band_index
             for ion, values in enumerate(totals):
                 for name, value in zip(columns, values):
-                    orbital = name[0]
+                    orbital = _procar_orbital_shell(name)
                     key = f"{owner[ion]} {orbital}"
-                    sums.setdefault(key, np.zeros((nb, nk)))[band_index, k_index] += value
+                    sums.setdefault(key, np.zeros((nspin * nb, nk)))[b_slot, k_index] += value
             band_index = -1
             continue
         i += 1
     total = sum(sums.values())
     total = np.where(total > 0, total, 1.0)
     return {key: value / total for key, value in sorted(sums.items())}
+
+
+def read_procar_spin(path: str) -> dict:
+    """Read non-collinear VASP ``PROCAR`` spin projections ``(sx, sy, sz)``.
+
+    In a non-collinear (``LNONCOLLINEAR = .TRUE.``) PROCAR, each ``band``
+    section contains four ``ion ... tot`` tables: total charge, ``sx``, ``sy``,
+    and ``sz``. Returns ``{"sx": (nb, nk), "sy": (nb, nk), "sz": (nb, nk)}``.
+    """
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        text = handle.read()
+    header = re.search(
+        r"# of k-points:\s*(\d+)\s+# of bands:\s*(\d+)\s+# of ions:\s*(\d+)", text)
+    if not header:
+        raise ValueError(f"{os.path.basename(path)} has no PROCAR header")
+    nk, nb, nions = (int(v) for v in header.groups())
+    sx = np.zeros((nb, nk), dtype=float)
+    sy = np.zeros((nb, nk), dtype=float)
+    sz = np.zeros((nb, nk), dtype=float)
+    lines = text.splitlines()
+    k_index = -1
+    band_index = -1
+    table_slot = 0
+    i = 0
+    while i < len(lines):
+        stripped = lines[i].strip()
+        if stripped.startswith("k-point"):
+            k_index += 1
+        elif stripped.startswith("band"):
+            band_index = int(stripped.split()[1]) - 1
+            table_slot = 0
+        elif stripped.startswith("ion") and 0 <= band_index < nb and 0 <= k_index < nk:
+            # Skip ion rows and read the "tot" summary row (last column = total over orbitals)
+            tot_val = 0.0
+            for j in range(1, nions + 2):
+                if i + j >= len(lines):
+                    break
+                row_txt = lines[i + j].strip()
+                if row_txt.startswith("tot"):
+                    parts = row_txt.split()
+                    tot_val = float(parts[-1])
+                    i += j
+                    break
+            else:
+                i += nions
+            if table_slot == 1:
+                sx[band_index, k_index] = tot_val
+            elif table_slot == 2:
+                sy[band_index, k_index] = tot_val
+            elif table_slot == 3:
+                sz[band_index, k_index] = tot_val
+            table_slot += 1
+        i += 1
+    return {"sx": sx, "sy": sy, "sz": sz}
+
+
+def read_vasprun(path: str) -> B.BandPath:
+    """Read band structure directly from a VASP ``vasprun.xml`` file.
+
+    Extracts the final lattice basis, Fermi energy (``<i name="efermi">``),
+    k-point list, and eigenvalues (both ``ISPIN=1`` and ``ISPIN=2``).
+    """
+    import xml.etree.ElementTree as ET
+
+    root = ET.parse(path).getroot()
+    # Lattice vectors (finalpos preferred, else first structure)
+    basis = None
+    for struct in root.findall(".//structure"):
+        if struct.attrib.get("name") == "finalpos" or basis is None:
+            bnode = struct.find("./crystal/varray[@name='basis']")
+            if bnode is not None:
+                rows = [[float(x) for x in v.text.split()] for v in bnode.findall("v")]
+                if len(rows) == 3:
+                    basis = np.array(rows, dtype=float)
+                    if struct.attrib.get("name") == "finalpos":
+                        break
+    reciprocal = L.reciprocal_vectors(basis) if basis is not None else np.eye(3)
+
+    # Fermi level
+    fermi = 0.0
+    ef_node = root.find(".//dos/i[@name='efermi']")
+    if ef_node is not None and ef_node.text:
+        fermi = float(ef_node.text.strip())
+
+    # K-points (fractional)
+    kp_node = root.find(".//kpoints/varray[@name='kpointlist']")
+    if kp_node is None:
+        raise ValueError(f"{os.path.basename(path)} has no kpointlist")
+    k_frac = np.array([[float(x) for x in v.text.split()]
+                       for v in kp_node.findall("v")], dtype=float)
+    k_cart = k_frac @ reciprocal
+    steps = np.linalg.norm(np.diff(k_cart, axis=0), axis=1) if len(k_cart) > 1 else np.zeros(0)
+    distance = np.concatenate([[0.0], np.cumsum(steps)])
+
+    # Eigenvalues: one <set comment="spin 1"> (and optional "spin 2")
+    eig_root = root.find(".//calculation/eigenvalues/array/set")
+    if eig_root is None:
+        eig_root = root.find(".//eigenvalues/array/set")
+    if eig_root is None:
+        raise ValueError(f"{os.path.basename(path)} has no eigenvalues block")
+    spin_blocks = []
+    for spin_set in eig_root.findall("set"):
+        k_sets = spin_set.findall("set")
+        if not k_sets:
+            continue
+        nk_s = len(k_sets)
+        nb_s = len(k_sets[0].findall("r"))
+        block = np.empty((nb_s, nk_s), dtype=float)
+        for ki, kset in enumerate(k_sets):
+            for bi, rnode in enumerate(kset.findall("r")):
+                block[bi, ki] = float(rnode.text.split()[0])
+        spin_blocks.append(block)
+    if not spin_blocks:
+        raise ValueError(f"{os.path.basename(path)} has no eigenvalue sets")
+    energies = np.vstack(spin_blocks)
+    return B.BandPath(distance, energies, [], k=k_cart, fermi=fermi,
+                      name=os.path.basename(path))
+
+
+def read_qe_bands(path: str, *, fermi: float = 0.0,
+                  alat_angstrom: float = None) -> B.BandPath:
+    """Read a Quantum ESPRESSO ``bands.x`` ``*.dat.gnu`` file.
+
+    Each band is stored as a block of ``k_dist  E(eV)`` rows separated by a
+    blank line. If ``alat_angstrom`` is given, converts QE's ``2*pi/a`` k-axis
+    into Å⁻¹; otherwise keeps the file's k-distance directly.
+    """
+    blocks = []
+    cur = []
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            s = line.strip()
+            if not s or s.startswith("#"):
+                if cur:
+                    blocks.append(np.array(cur, dtype=float))
+                    cur = []
+                continue
+            parts = s.split()
+            if len(parts) >= 2:
+                cur.append((float(parts[0]), float(parts[1])))
+    if cur:
+        blocks.append(np.array(cur, dtype=float))
+    if not blocks:
+        raise ValueError(f"{os.path.basename(path)} contains no band blocks")
+    nk = blocks[0].shape[0]
+    if any(b.shape[0] != nk for b in blocks):
+        raise ValueError(f"{os.path.basename(path)}: band blocks have inconsistent k counts")
+    distance = blocks[0][:, 0].copy()
+    if alat_angstrom is not None and float(alat_angstrom) > 0:
+        distance = distance * (2.0 * np.pi / float(alat_angstrom))
+    energies = np.vstack([b[:, 1] for b in blocks])
+    return B.BandPath(distance, energies, [], fermi=float(fermi),
+                      name=os.path.basename(path))
 
 
 # --------------------------------------------------------------------------
@@ -862,7 +1068,15 @@ def _line_chunks(handle, rows: int, usecols=None):
         size = sum(len(l) for l in lines)
         lines = [l for l in lines if l.strip()]
         if lines:
-            yield np.loadtxt(lines, ndmin=2, usecols=usecols), size
+            ncols = len(lines[0].split())
+            flat = np.fromstring(" ".join(lines), dtype=float, sep=" ")
+            if ncols > 0 and flat.size == len(lines) * ncols:
+                arr = flat.reshape(len(lines), ncols)
+                if usecols is not None:
+                    arr = arr[:, list(usecols)]
+            else:
+                arr = np.loadtxt(lines, ndmin=2, usecols=usecols)
+            yield arr, size
 
 
 def _row_chunks(path: str, rows: int, usecols=None):
@@ -1101,7 +1315,19 @@ def detect(path: str):
         return "win"
     if len(nonblank) > 4 and len(_ints(nonblank[1]) or []) == 1 \
             and len(_ints(nonblank[2]) or []) == 1 and _ints(nonblank[3]):
-        rows = [r.split() for r in nonblank[3:40]]
+        nr = _ints(nonblank[2])[0]
+        # Degeneracy counts are written ~15 per line; scan past them if needed
+        idx = 3
+        seen = 0
+        while idx < len(nonblank) and seen < nr:
+            vals = _ints(nonblank[idx])
+            if not vals:
+                break
+            seen += len(vals)
+            idx += 1
+        rows = [r.split() for r in nonblank[idx:idx + 20]]
+        if not rows:
+            rows = [r.split() for r in nonblank[3:40]]
         if any(len(r) == 7 and _ints(" ".join(r[:5])) for r in rows):
             return "hr"
     if len(lines) > 6 and len(_ints(lines[0]) or []) == 4 \

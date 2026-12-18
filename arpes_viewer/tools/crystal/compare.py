@@ -82,14 +82,20 @@ def in_plane_operations(fold: int, mirror: bool = True):
 
 
 def symmetry_fold(space_group: int) -> int:
-    """The rotation order about the c axis of a space group's crystal
-    family -- 6 hexagonal/trigonal (3 with the mirrors' 6 equivalents is
-    enough to fill a plane), 4 tetragonal, 2 lower; cubic 4."""
+    """The rotation order about the c axis of a space group's point group --
+    6 hexagonal (168..194), 3 trigonal (143..167, since at k_z != 0 or at a
+    surface inversion does not act in-plane), 4 tetragonal (75..142) and
+    octahedral cubic (207..230), 2 orthorhombic / monoclinic / tetrahedral
+    cubic (195..206), 1 triclinic."""
     n = int(space_group or 0)
-    if 143 <= n <= 194:
+    if 168 <= n <= 194:
         return 6
-    if 75 <= n <= 142 or n >= 195:
+    if 143 <= n <= 167:
+        return 3
+    if (75 <= n <= 142) or (207 <= n <= 230):
         return 4
+    if 1 <= n <= 2:
+        return 1
     return 2
 
 
@@ -161,7 +167,7 @@ def experiment_along_path(k_path, energy, sources, *, fold: int = 1,
         inplane = k_path[rows, :2]
         found = np.full((len(rows), 2), np.nan)
         for op in ops:
-            moved = _rotate(inplane @ op.T, -source.rotation_deg)
+            moved = _rotate(inplane @ op.T, +source.rotation_deg)
             todo = np.isnan(found[:, 0])
             ok = todo & _inside(source.x, moved[:, 0]) & _inside(source.y, moved[:, 1])
             found[ok] = moved[ok]

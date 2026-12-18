@@ -2,7 +2,7 @@
 
 *[English version](USER_GUIDE_en.md) · [中文版](USER_GUIDE_zh.md)*
 
-*Dernière mise à jour : 17 décembre 2026 — pour ARPES viewer v1.4.3*
+*Dernière mise à jour : 17 décembre 2026 — pour ARPES viewer v1.5.0*
 
 La version et sa date figurent dans la barre de titre de la fenêtre principale
 et sur sa dernière ligne. Rapports de bogues, questions et dernière version :
@@ -1377,6 +1377,12 @@ résultat est une nouvelle ligne `k-map` dans la liste.
   Fermi : cochée, elle est ajoutée à l'axe en énergie avant la conversion,
   pour un axe qui n'est pas une vraie énergie cinétique (cochée et remplie
   automatiquement pour une carte en E − E_F).
+- **Deflector mode** : choix entre **Polar (default)** (rotation polaire
+  mécanique), **Scienta DA30** (déflecteur électrostatique radial) et
+  **MBS deflector** (disponible pour les cartes et les coupes).
+- **Photon momentum** (décochée par défaut) : retranche l'impulsion du
+  photon selon hν et l'angle d'incidence (également disponible pour les
+  coupes et la conversion k_z).
 - Les réglages partent de la dernière conversion d'une carte de même
   taille : une deuxième carte d'une série n'a rien à ressaisir.
 

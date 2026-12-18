@@ -2,7 +2,7 @@
 
 *[中文版 / Chinese version](USER_GUIDE_zh.md) · [Version française](USER_GUIDE_fr.md)*
 
-*Last updated: 17 December 2026 — for ARPES viewer v1.4.3*
+*Last updated: 17 December 2026 — for ARPES viewer v1.5.0*
 
 The version and its date are in the main window's title bar and on its last
 line. Bug reports, questions and the latest version:
@@ -1281,6 +1281,13 @@ new `k-map` row in the list.
   ticked, it is added to the energy axis before converting, for an axis
   that is not a true kinetic energy (ticked and filled in automatically for
   a map on E − E_F).
+- **Deflector mode**: choose between **Polar (default)** (mechanical polar
+  rotation about the slit axis), **Scienta DA30** (radial electrostatic
+  deflector), and **MBS deflector** (available in both Map and Cut k
+  conversions).
+- **Photon momentum** (off by default): subtracts the photon momentum
+  contribution using the photon energy hν and incidence angle (also
+  available in Cut and k_z conversions).
 - The settings start from the last conversion of a map of the same size, so
   a second map of a series needs no retyping.
 

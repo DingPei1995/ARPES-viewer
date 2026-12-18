@@ -436,3 +436,271 @@ def test_uploaded_zip_headers():
                    if isinstance(loader, ses.SESLoader)
                    and loader.name != "MAX IV Bloch" and loader.claims(header)]
         assert claimed == [expected]
+
+
+# --------------------------------------------------------------------------
+# URANOS .zip hv scans and viewer.ini-only / semicolon-list layouts
+# --------------------------------------------------------------------------
+def _uranos_viewer_only_zip(path, regions, *, sep=";", eol="\r\n",
+                            bom=False, prefix="", compression=zipfile.ZIP_DEFLATED):
+    """Build an SES zip whose scales live only in ``viewer.ini`` (with
+    underscore keys ``width_offset`` etc., as in URANOS's
+    ``loadDimAndScales_2022.ipf`` and ``Zipped_data_loader.ipf``) and no
+    ``Spectrum_*.ini`` files.
+
+    Each entry in ``regions`` is a dict with keys ``name``, ``data``
+    ``(depth, height, width)``, ``w_off``, ``w_delta``, ``w_label``,
+    ``h_off``, ``h_delta``, ``h_label``, ``d_off``, ``d_delta``, ``d_label``,
+    ``note`` and optional ``bin_name`` / ``ini_name``.
+    """
+    reg_ids = [f"region_{i}" for i in range(len(regions))]
+    viewer = [
+        "[viewer]",
+        "name=SES 3D Viewer",
+        f"region_list={sep.join(reg_ids)}",
+        f"current_region={reg_ids[0]}",
+    ]
+    with zipfile.ZipFile(path, "w", compression) as z:
+        for reg_id, r in zip(reg_ids, regions):
+            data = np.asarray(r["data"], dtype="<f4")
+            depth, height, width = data.shape
+            name = r["name"]
+            bin_name = r.get("bin_name", f"{name}_0.bin")
+            ini_name = r.get("ini_name", f"{name}.ini")
+            viewer += [
+                f"[viewer.{reg_id}]",
+                f"ini_path={ini_name}",
+                f"name={name}",
+                "channel_list=channel_0;",
+                "current_channel=channel_0",
+                f"[viewer.{reg_id}.channel_0]",
+                f"width={width}",
+                f"height={height}",
+                f"depth={depth}",
+                f"name={name}",
+                f"path={bin_name}",
+                f"width_offset={r['w_off']}",
+                f"width_delta={r['w_delta']}",
+                f"width_label={r.get('w_label', 'energy')}",
+                f"height_offset={r['h_off']}",
+                f"height_delta={r['h_delta']}",
+                f"height_label={r.get('h_label', 'theta_x')}",
+                f"depth_offset={r.get('d_off', 0.0)}",
+                f"depth_delta={r.get('d_delta', 1.0)}",
+                f"depth_label={r.get('d_label', 'theta_y')}",
+            ]
+            z.writestr(prefix + bin_name, np.ascontiguousarray(data, "<f4").tobytes())
+            if r.get("note") is not None:
+                z.writestr(prefix + ini_name, r["note"].replace("\r", eol))
+        raw_viewer = eol.join(viewer).encode("utf-8")
+        if bom:
+            raw_viewer = b"\xef\xbb\xbf" + raw_viewer
+        z.writestr(prefix + "viewer.ini", raw_viewer)
+
+
+@pytest.mark.parametrize("eol,bom,prefix", [
+    ("\r\n", False, ""),
+    ("\r", True, "hv_folder/"),
+])
+def test_uranos_viewer_ini_only_deflector_map_zip(tmp_path, eol, bom, prefix):
+    """A zip with no ``Spectrum_*.ini`` (scales only in ``viewer.ini`` with
+    underscore keys, ``path=DA30F_Ek380Ep20_0.bin`` as in
+    ``loadDimAndScales_2022.ipf``) opens cleanly."""
+    path = str(tmp_path / "da30_map.zip")
+    data = _cube((4, NA, NE))
+    _uranos_viewer_only_zip(path, [{
+        "name": "DA30F_Ek380Ep20",
+        "data": data,
+        "w_off": 854.14, "w_delta": 0.002, "w_label": "energy",
+        "h_off": -15.0, "h_delta": 0.5, "h_label": "theta_x",
+        "d_off": -10.0, "d_delta": 0.2, "d_label": "theta_y",
+        "note": _note("Scienta", "DA30L-9ES211L", ["X:=0"]),
+    }], eol=eol, bom=bom, prefix=prefix)
+    assert registry.detect(path).name == "SOLARIS URANOS"
+    [entry] = registry.list_entries(path)
+    assert entry["kind"] == "Map"
+    scan = registry.load(path, entry["entry"])
+    assert scan.kind == "map" and registry.role_is_angle(scan)
+    np.testing.assert_allclose(scan.x, -10.0 + 0.2 * np.arange(4))
+    np.testing.assert_allclose(scan.k, -15.0 + 0.5 * np.arange(NA))
+    np.testing.assert_allclose(scan.z, 854.14 + 0.002 * np.arange(NE))
+    np.testing.assert_array_equal(np.asarray(scan.value), data)
+
+
+@pytest.mark.parametrize("offset,compression", [
+    (0.0, zipfile.ZIP_DEFLATED),
+    (0.02, zipfile.ZIP_STORED),
+])
+def test_uranos_multiregion_zip_hv_scan_kinetic(tmp_path, offset, compression):
+    """Semicolon-separated multi-region zip with one 2-D cut per photon
+    energy and scales only in ``viewer.ini`` stacks into a ``kz_map`` on
+    ``E - E_F``, just like URANOS's multi-region ``.txt`` export."""
+    path = str(tmp_path / "hv_scan.zip")
+    hvs = [18.0, 21.0, 24.0]
+    regions = []
+    frames = []
+    for i, hv in enumerate(hvs):
+        frame = (i + 1) * 1000 + _cube((NA, NE))
+        frames.append(frame)
+        regions.append({
+            "name": f"Region_{i}",
+            "data": frame[None, :, :],
+            "w_off": 10.0 + (hv - 18.0) + i * offset,
+            "w_delta": 0.04,
+            "w_label": "energy",
+            "h_off": -16.4, "h_delta": 0.048, "h_label": "theta_x",
+            "d_off": 0.0, "d_delta": 1.0, "d_label": "theta_y",
+            "note": _uranos_note(hv=hv, run_mode=["Name=Add Dimension"]),
+        })
+    _uranos_viewer_only_zip(path, regions, sep=";", compression=compression)
+    assert registry.detect(path).name == "SOLARIS URANOS"
+    [entry] = registry.list_entries(path)
+    assert entry["kind"] == "kz map" and entry["name"] == "hv_scan 18-24eV"
+    scan = registry.load(path, entry["entry"])
+    assert scan.kind == "kz_map" and scan.info["axis0.role"] == "photon_energy"
+    np.testing.assert_allclose(scan.x, hvs)
+    np.testing.assert_allclose(scan.k, -16.4 + 0.048 * np.arange(NA))
+    w = scan.info["work_function_eV"]
+    assert scan.labels["z"].startswith("E - E_F")
+    if offset == 0.0:
+        np.testing.assert_allclose(scan.z, 10.0 - 18.0 + w + 0.04 * np.arange(NE))
+        np.testing.assert_allclose(scan.value, np.stack(frames), rtol=1e-6)
+    else:
+        assert "energy_resampled" in scan.info
+        assert scan.z[0] == pytest.approx(10.0 - 18.0 + w + 2 * offset)
+        assert np.all(np.isfinite(scan.value))
+    # Individual regions can still be opened on request.
+    single = registry.load(path, "region Region_1")
+    assert single.kind == "cut"
+    np.testing.assert_array_equal(np.asarray(single.value), frames[1])
+
+
+def test_uranos_multiregion_zip_hv_scan_binding_and_duplicate_names(tmp_path):
+    """Multi-region binding-energy hv scan zip where ``width_label=energy``
+    and ``Energy Scale=Binding`` in ``[SES]`` (even if every region shares the
+    same ``name`` in ``viewer.ini``)."""
+    path = str(tmp_path / "hv_be.zip")
+    hvs = [30.0, 35.0, 40.0]
+    regions = []
+    frames = []
+    for i, hv in enumerate(hvs):
+        frame = (i + 1) * 100 + _cube((NA, NE))
+        frames.append(frame)
+        regions.append({
+            "name": "hv_region",
+            "bin_name": f"hv_{i}.bin",
+            "ini_name": f"hv_{i}.ini",
+            "data": frame[None, :, :],
+            "w_off": 2.0, "w_delta": -0.1, "w_label": "energy",
+            "h_off": -15.0, "h_delta": 0.5, "h_label": "theta_x",
+            "d_off": 0.0, "d_delta": 1.0, "d_label": "theta_y",
+            "note": _uranos_note(hv=hv, scale="Binding"),
+        })
+    _uranos_viewer_only_zip(path, regions, sep=";")
+    [entry] = registry.list_entries(path)
+    assert entry["kind"] == "kz map"
+    scan = registry.load(path, entry["entry"])
+    assert scan.kind == "kz_map"
+    np.testing.assert_allclose(scan.x, hvs)
+    np.testing.assert_allclose(scan.z, -(2.0 - 0.1 * np.arange(NE)))
+    np.testing.assert_array_equal(scan.value, np.stack(frames))
+
+
+@pytest.mark.parametrize("scale,d_label,run_mode,d_off,d_delta,expected_hv", [
+    ("Kinetic", "Photon Energy [eV]", [], 20.0, 2.0, [20.0, 22.0, 24.0]),
+    ("Binding", "hv", [], 30.0, 5.0, [30.0, 35.0, 40.0]),
+    ("Binding", "theta_y",
+     ["Name=CIS", "Point 1=20 eV", "Point 2=22 eV", "Point 3=30 eV"],
+     0.0, 1.0, [20.0, 22.0, 30.0]),
+])
+def test_uranos_3d_zip_hv_scan(tmp_path, scale, d_label, run_mode,
+                               d_off, d_delta, expected_hv):
+    """Single-region 3-D hv scan zip: either labelled photon energy / hv on
+    the depth axis, or a CIS run-mode table giving non-uniform photon
+    energies even when ``viewer.ini`` wrote default indices/labels."""
+    path = str(tmp_path / "hv3d.zip")
+    data = _cube((3, NA, NE))
+    w_off, w_delta = (2.5, -0.1) if scale == "Binding" else (15.0, 0.02)
+    _uranos_viewer_only_zip(path, [{
+        "name": "hv3d",
+        "data": data,
+        "w_off": w_off, "w_delta": w_delta, "w_label": "energy",
+        "h_off": -15.0, "h_delta": 0.5, "h_label": "theta_x",
+        "d_off": d_off, "d_delta": d_delta, "d_label": d_label,
+        "note": _uranos_note(hv=expected_hv[0], scale=scale, run_mode=run_mode),
+    }])
+    assert registry.detect(path).name == "SOLARIS URANOS"
+    [entry] = registry.list_entries(path)
+    assert entry["kind"] == "kz map"
+    scan = registry.load(path, entry["entry"])
+    assert scan.kind == "kz_map"
+    np.testing.assert_allclose(scan.x, expected_hv)
+    np.testing.assert_allclose(scan.info["axis0_measured"], expected_hv)
+    assert scan.labels["z"].startswith("E - E_F")
+    if scale == "Binding":
+        np.testing.assert_allclose(scan.z, -(w_off + w_delta * np.arange(NE)))
+    else:
+        w = scan.info["work_function_eV"]
+        np.testing.assert_allclose(
+            scan.z, w_off + w_delta * np.arange(NE) - expected_hv[0] + w)
+    np.testing.assert_array_equal(scan.value, data)
+
+
+def test_uranos_multiregion_3d_maps_semicolon_list(tmp_path):
+    """Semicolon-separated multi-region zip where each region is a 3-D
+    deflector map lists and loads every region independently."""
+    path = str(tmp_path / "multi_map.zip")
+    first, second = _cube((3, NA, NE)), _cube((4, NA, NE)) + 500
+    _uranos_viewer_only_zip(path, [
+        {"name": "map_40eV", "data": first,
+         "w_off": 35.0, "w_delta": 0.01, "h_off": -15.0, "h_delta": 0.5,
+         "d_off": -10.0, "d_delta": 1.0, "d_label": "theta_y",
+         "note": _uranos_note(hv=40.0)},
+        {"name": "map_60eV", "data": second,
+         "w_off": 55.0, "w_delta": 0.01, "h_off": -15.0, "h_delta": 0.5,
+         "d_off": -10.0, "d_delta": 1.0, "d_label": "theta_y",
+         "note": _uranos_note(hv=60.0)},
+    ], sep=";")
+    entries = registry.list_entries(path)
+    assert [(e["entry"], e["kind"]) for e in entries] == [
+        ("region map_40eV", "Map"), ("region map_60eV", "Map")]
+    s1 = registry.load(path, "region map_40eV")
+    s2 = registry.load(path, "region map_60eV")
+    np.testing.assert_array_equal(np.asarray(s1.value), first)
+    np.testing.assert_array_equal(np.asarray(s2.value), second)
+
+
+def test_uranos_multichannel_region_zip(tmp_path):
+    """A region with multiple channels in ``channel_list=channel_0;channel_1``
+    (as in ``Zipped_data_loader.ipf``) exposes every channel."""
+    path = str(tmp_path / "spin_ch.zip")
+    up, down = _cube((3, NA, NE)), _cube((3, NA, NE)) + 200
+    with zipfile.ZipFile(path, "w") as z:
+        viewer = "\r\n".join([
+            "[viewer]", "region_list=region_0;", "current_region=region_0",
+            "[viewer.region_0]", "ini_path=spin.ini", "name=spin",
+            "channel_list=channel_0;channel_1", "current_channel=channel_0",
+            "[viewer.region_0.channel_0]",
+            f"width={NE}", f"height={NA}", "depth=3", "name=spin_up",
+            "path=spin_0.bin", "width_offset=30", "width_delta=0.05",
+            "width_label=energy", "height_offset=-10", "height_delta=0.5",
+            "height_label=theta_x", "depth_offset=-5", "depth_delta=1.0",
+            "depth_label=theta_y",
+            "[viewer.region_0.channel_1]",
+            f"width={NE}", f"height={NA}", "depth=3", "name=spin_down",
+            "path=spin_1.bin", "width_offset=30", "width_delta=0.05",
+            "width_label=energy", "height_offset=-10", "height_delta=0.5",
+            "height_label=theta_x", "depth_offset=-5", "depth_delta=1.0",
+            "depth_label=theta_y",
+        ])
+        z.writestr("viewer.ini", viewer)
+        z.writestr("spin.ini", _uranos_note().replace("\r", "\r\n"))
+        z.writestr("spin_0.bin", np.ascontiguousarray(up, "<f4").tobytes())
+        z.writestr("spin_1.bin", np.ascontiguousarray(down, "<f4").tobytes())
+    entries = registry.list_entries(path)
+    assert [e["entry"] for e in entries] == ["region spin_up", "region spin_down"]
+    np.testing.assert_array_equal(
+        np.asarray(registry.load(path, "region spin_up").value), up)
+    np.testing.assert_array_equal(
+        np.asarray(registry.load(path, "region spin_down").value), down)
+

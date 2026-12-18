@@ -279,8 +279,10 @@ def test_the_kz_preview_puts_k_z_across_and_k_par_up(app, monkeypatch):
     image = dialog.image.image
     assert image.shape == (kpar_axis.size, kz_axis.size)   # rows: k//, up
     rect = dialog.image.mapRectToParent(dialog.image.boundingRect())
-    assert rect.left() == pytest.approx(kz_axis[0])
-    assert rect.width() == pytest.approx(kz_axis[-1] - kz_axis[0])
-    assert rect.top() == pytest.approx(kpar_axis[0])
+    dkz = (kz_axis[-1] - kz_axis[0]) / (kz_axis.size - 1)
+    dkp = (kpar_axis[-1] - kpar_axis[0]) / (kpar_axis.size - 1)
+    assert rect.left() == pytest.approx(kz_axis[0] - 0.5 * dkz)
+    assert rect.width() == pytest.approx(kz_axis[-1] - kz_axis[0] + dkz)
+    assert rect.top() == pytest.approx(kpar_axis[0] - 0.5 * dkp)
     dialog.close()
     contour.close()

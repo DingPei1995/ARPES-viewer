@@ -2,7 +2,7 @@
 
 *[English version](USER_GUIDE_en.md) · [Version française](USER_GUIDE_fr.md)*
 
-*最后更新：2026 年 12 月 17 日 —— 适用于 ARPES viewer v1.4.3*
+*最后更新：2026 年 12 月 17 日 —— 适用于 ARPES viewer v1.5.0*
 
 版本号及日期显示在主窗口的标题栏和最下一行。bug 报告、问题和最新版本：
 <https://github.com/DingPei1995/ARPES-viewer>（报告 bug 时请注明版本号）。
@@ -1031,6 +1031,10 @@ figure composer。
   位置，得到的 k-map 即位于 E − E_F。两种情况下动量相同。
 - **Energy offset**（勾选框，默认关闭）不是费米能级：勾选后在转换前加到能量轴上，用于能量轴
   不是真实动能的情况（对 E − E_F 的 map 会自动勾选并填好）。
+- **Deflector mode**：在 **Polar (default)**（默认机械极角偏转）、**Scienta DA30**（径向静电偏转器）
+  和 **MBS deflector** 三种模式间切换（Map 与 Cut 动量转换均支持）。
+- **Photon momentum**（默认关闭）：勾选后按光子能量 hν 与入射角扣除光子动量（Cut 与 k_z 转换中
+  同样提供）。
 - 参数从上一次转换同样大小的 map 时开始，同一系列的第二个 map 无需重新输入。
 
 ![转换后的 k-map](images/k_map_contour.png)
