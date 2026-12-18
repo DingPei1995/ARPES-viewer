@@ -128,8 +128,18 @@ subpackages group modules by what they are for.
 
 ```
 pip install -e ".[test]"
-python -m pytest
+python -m pytest                        # full suite (before releases / core edits)
+python -m pytest -m "loaders or contract"
+python -m pytest -m "tools or contract"
+python -m pytest -m "agent or contract"
+python -m pytest -m ui
+python -m pytest -m "not ui"            # all non-GUI tests
 ```
+
+`test/conftest.py` tags every test automatically from its directory under
+`test/` (`loaders`, `tools`, `agent`, `ui`, or `contract` for top-level
+`test/test_*.py`), so a localized change only needs its own partition (or
+the matching test file plus the contract guards).
 
 The first line installs the program's dependencies (PyQt5, pyqtgraph,
 numpy, scipy, h5py, Pillow) and pytest; nothing else is needed (no

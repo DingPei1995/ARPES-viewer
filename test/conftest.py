@@ -6,9 +6,34 @@ the event loop only, never inside a Qt call). With automatic collection the
 window tests crash the interpreter at random, exactly as the program did.
 """
 import gc
+from pathlib import Path
 import sys
 
 import pytest
+
+_TEST_ROOT = Path(__file__).resolve().parent
+_PARTITION_MARKERS = {
+    "loaders": pytest.mark.loaders,
+    "tools": pytest.mark.tools,
+    "agent": pytest.mark.agent,
+    "ui": pytest.mark.ui,
+}
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_collection_modifyitems(items):
+    """Automatically tag every test with its subsystem partition marker
+    (``loaders``, ``tools``, ``agent``, ``ui``, or ``contract``) from its
+    location under ``test/`` so targeted runs need no per-file decorators."""
+    for item in items:
+        try:
+            rel = Path(str(item.path)).resolve().relative_to(_TEST_ROOT)
+        except ValueError:
+            continue
+        marker = (_PARTITION_MARKERS.get(rel.parts[0])
+                  if len(rel.parts) > 1 else pytest.mark.contract)
+        if marker is not None:
+            item.add_marker(marker)
 
 
 @pytest.fixture(autouse=True)

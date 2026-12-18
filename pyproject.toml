@@ -58,3 +58,13 @@ include = ["arpes_viewer*"]
 "*" = ["README.md"]
 # the agent's reference, read in place by agents (agent/catalog.py)
 "arpes_viewer.agent" = ["API.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["test"]
+markers = [
+    "loaders: beamline and file-format reader tests (test/loaders/)",
+    "tools: physics, crystal, momentum, spectra and processing tests (test/tools/)",
+    "agent: live bridge, MCP server, catalog and recipe tests (test/agent/)",
+    "ui: PyQt5 GUI and viewer window tests (test/ui/)",
+    "contract: repository-wide import, version, launcher and docs guards (test/test_*.py)",
+]

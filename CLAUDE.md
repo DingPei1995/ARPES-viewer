@@ -12,7 +12,23 @@
   the current version's changelog entry. When a version change *is* asked
   for, bump `arpes_viewer/version.py` and the places
   `test/test_version_consistency.py` checks together.
-- **Tests.** `python -m pytest` from the repository root, before pushing.
+- **Tests (partitioned by subsystem).** Run the test partition(s) that match
+  what you changed from the repository root before pushing — do not run the
+  full GUI suite on localized changes whose output satisfies the shared
+  `NxsScan` / main-list contract. `test/conftest.py` auto-tags every test
+  with `loaders`, `tools`, `agent`, `ui`, or `contract` (top-level
+  `test/test_*.py`):
+  - `arpes_viewer/loader/` — affected `test/loaders/test_*.py` +
+    `test/loaders/test_structure_guards.py` (or `python -m pytest -m "loaders or contract"`
+    when changing a shared format/registry module).
+  - `arpes_viewer/tools/` — affected `test/tools/test_*.py` +
+    `test/agent/test_catalog.py` when public signatures change (or
+    `python -m pytest -m "tools or contract"`).
+  - `arpes_viewer/agent/` — `python -m pytest -m "agent or contract"`.
+  - `arpes_viewer/ui/` — affected `test/ui/test_*.py` (or `python -m pytest -m ui`).
+  - Fast non-UI check: `python -m pytest -m "not ui"`.
+  - Full suite (`python -m pytest`): reserve for core shared-contract edits
+    (`NxsScan`, `app_state`, `data_model`, `windows`) or pre-release checks.
 - **The agent's reference (maintenance after every UI or tool change).**
   `arpes_viewer/agent/API.md` (package data, read in place by agents) is
   generated from the program: the live operations
