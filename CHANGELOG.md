@@ -182,6 +182,32 @@ plus selectable deflector geometry modes and optional photon-momentum correction
       phase) into a `kz_map` on `E - E_F`, avoids decompressing `.bin`
       members during `list_entries()`, and recognises URANOS analyser serials
       when `Location` is left as the `Scienta` default.
+  - **AI Assistant, MCP small/nano model tiers, Live API & publication figure fixes:**
+    - `agent.server`, `agent.protocol`, `agent.catalog`, `ui.common.agentbridge`:
+      fixed `*args`/`**kwargs` MCP schema exposure and bridge unpacking for
+      `op_figure_from`, `op_figure_style`, `op_panel_set`, `op_select`,
+      `op_run_tool`; added `ARPES_VIEWER_MCP_TOOLS` / `--tools` profiles
+      (`full`, `compact`, `small`, `nano`) and `--mode auto|live|headless`;
+      added compact `L.help("quick")` / `viewer_api_help("quick")` cheat sheet
+      and structured parameter self-recovery hints on bad MCP arguments.
+    - `ui.common.live`, `ui.panels.figure`, `ui.panels.figure_tools`:
+      added `batch_process_cuts`, `extract_cut`, `fit_peaks`,
+      `figure_add_panel`, `panel_annotate`, `figure_style(journal=...)`,
+      batch `panel_set(index=[...]|"all", panel_title=[...])`, auto-reflow of
+      arranged grids after `figure_style`/`panel_set`, wide-axis warning in
+      `fermi_edge`, auto-mkdir on figure writes, `zone_labels` & explicit
+      `zone_color` priority on BZ labels, and richer `FigureWindow.describe()`.
+    - `tools.output.figure`, `ui.panels.figure_painter`: made
+      `edge_labels_only` axis-label-aware (preserving inner panels' y/x labels
+      when adjacent panels show different physical axes) and fitted
+      below-panel colorbars + `Low`/`High` end labels cleanly within panel
+      widths without overflow.
+    - `ui.common.assistant` & tri-lingual User Guides (`docs/guide/{en,zh,fr}/07_ai_agents.md`):
+      added MCP model-tier selector (`full`/`small`/`nano`), 4 quick ARPES
+      task templates, inline step PNG thumbnail preview, updated screenshots,
+      and new §7.8 documenting Nano / Small / Frontier capability boundaries
+      with illustrated publication-figure examples.
+
 
 ## 1.4 — 1.4.0 to 1.4.3, 2026-12-02 to 2026-12-17
 

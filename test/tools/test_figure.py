@@ -49,3 +49,29 @@ def test_inner_tick_numbers_keep_room_for_them():
     assert not figure.shows_y_labels(1)                # the name: edges only
     left, *_ = figure.margins_mm()
     assert left > 0
+
+
+def test_edge_labels_only_keeps_different_axis_labels():
+    """Panels with different y (or x) axis labels keep their tick labels and
+    axis titles even when edge_labels_only=True, in both grid and free layouts."""
+    p_cut = F.Panel(data=F.PanelData(
+        array=np.ones((10, 8)), x=np.linspace(-1, 1, 10), y=np.linspace(-0.5, 0.0, 8),
+        x_label="k_∥ (Å^-1)", y_label="E − E_F (eV)"))
+    p_cut2 = F.Panel(data=F.PanelData(
+        array=np.ones((10, 8)), x=np.linspace(-1, 1, 10), y=np.linspace(-0.5, 0.0, 8),
+        x_label="k_∥ (Å^-1)", y_label="E - E_F (eV)"))
+    p_xy = F.Panel(data=F.PanelData(
+        array=np.ones((10, 8)), x=np.linspace(15, 120, 10), y=np.linspace(0.3, 0.6, 8),
+        x_label="Temperature (K)", y_label="Δk (Å^-1)"))
+    fig = F.Figure([p_cut, p_cut2, p_xy], rows=1, cols=3)
+    fig.style.edge_labels_only = True
+    assert fig.shows_y_labels(0) is True
+    assert fig.shows_y_labels(1) is False       # same E - E_F axis as panel 0
+    assert fig.shows_y_labels(2) is True        # different Δk axis -> keep!
+    fig.freeze()
+    fig.arrange_grid(1, 3)
+    assert fig.panels[0].y_labels is True
+    assert fig.panels[1].y_labels is False
+    assert fig.panels[2].y_labels is True
+
+

@@ -157,3 +157,20 @@ def test_old_callers_still_get_a_grid(app):
     window.add_panels([_panel()])
     assert len(window.figure.panels) == 4
     window.close()
+
+
+def test_below_colorbar_renders_cleanly_within_narrow_panels(app):
+    """Below-panel colorbars with 'high-low' end labels fit inside narrow boxes."""
+    from arpes_viewer.ui.panels.figure_painter import FigurePainter
+    panels = []
+    for _ in range(3):
+        p = _panel()
+        p.colorbar = True
+        p.colorbar_position = "below"
+        p.colorbar_ends = "high-low"
+        panels.append(p)
+    fig = nf.Figure(panels, rows=1, cols=3)
+    fig.style.width_mm = 89.0
+    img = FigurePainter(fig).to_image(dpi=120)
+    assert img.width() > 200 and img.height() > 100
+

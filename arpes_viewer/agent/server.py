@@ -46,18 +46,33 @@ viewer_select, viewer_run_tool (any tool-panel button, e.g. "fermi", "kmap",
 "bz3d", "figure"), viewer_screenshot, viewer_figure, viewer_render_figure,
 viewer_python. With the program on screen, every documented operation is also a
 tool of its own, op_<name> (op_fermi_edge, op_kz_align_fermi, op_map_to_k,
-op_smooth, op_figure_from ...): call it directly with its arguments, row names
-from viewer_rows. viewer_api_help gives an operation's full description and
-viewer_api calls any operation by name (the same as L in viewer_python); use
-them before anything else, and ask the person before going around them with
+op_smooth, op_figure_from, op_panel_set, op_panel_annotate, op_extract_cut,
+op_fit_peaks ...): call it directly with its arguments, row names from
+viewer_rows / op_rows. viewer_api_help gives an operation's full description
+and viewer_api calls any operation by name (the same as L in viewer_python);
+use them before anything else, and ask the person before going around them with
 viewer_python (say why: name the missing operation). If your app defers tool
 schemas, load every arpes-viewer tool in one search, and say what you are doing
-before a long step. Keep outputs small: rows(compact=True), profile(...,
-summary=True or path=...), pictures written to files. Check a figure with viewer_figure (numbers) and
-viewer_render_figure (the PNG as printed) rather than a screenshot. In
-viewer_python a modal dialog raises ModalDialogBlocked instead of waiting:
-call the tool's function (e.g. a ContourWindow's slice_figure(values=...)). save_datasets(..., ".nxs") then viewer_add_files puts a headless
-result in the on-screen list."""
+before a long step. Keep outputs small: op_rows(compact=True), op_profile(...,
+summary=True or path=...), pictures written to files. Publication colormaps:
+"blue" with flip=True gives white background and deep blue intensity; diverging
+dichroism uses "RdBu_r" with flip=False (or "redwhiteblue" with flip=True) for
+red = positive/high, blue = negative/low, and symmetric levels. Check a figure
+with viewer_figure / op_figure_describe (numbers) and viewer_render_figure (the
+PNG as printed) rather than a screenshot. In viewer_python a modal dialog
+raises ModalDialogBlocked instead of waiting: call the tool's function (e.g. a
+ContourWindow's slice_figure(values=...)). save_datasets(..., ".nxs") then
+viewer_add_files puts a headless result in the on-screen list."""
+
+NANO_INSTRUCTIONS = """\
+ARPES viewer live MCP server (nano profile).
+Call viewer_api_help("quick") for the compact workflow cheat sheet.
+1) Load: op_add_files(paths), op_rows(compact=True), op_describe(name).
+2) Fermi + k: op_fermi_edge_search -> op_fermi_edge (raw data) -> op_map_to_k / op_cut_to_k / op_batch_process_cuts.
+3) Dichroism / analysis: op_cut_arithmetic, op_extract_cut, op_fit_peaks, op_bz_overlay.
+4) Figures: op_slice_series or op_figure_from -> op_figure_add_panel -> op_figure_arrange -> op_figure_style(journal=...) -> op_panel_set -> op_panel_annotate -> viewer_render_figure / op_figure_export.
+Colormaps: "blue" + flip=True (white bg); diverging "RdBu_r" + flip=False (or "redwhiteblue" + flip=True, red=pos, symmetric levels).
+Use viewer_api(operation, args) for any operation not listed as op_*."""
 
 _RANGES = {"type": "object",
            "description": "Ranges of the other axes to average over: "
@@ -80,15 +95,61 @@ def _int(description):
     return {"type": "integer", "description": description}
 
 
+def _bool(description):
+    return {"type": "boolean", "description": description}
+
+
 #: Operations not offered as tools of their own: the reference itself
 #: (viewer_api_help), and those handing back Python objects rather than
 #: something a tool can return.
 _NOT_TOOLS = {"help", "data"}
 
-#: ``ARPES_VIEWER_MCP_TOOLS=compact`` leaves out the per-operation tools,
-#: for a client that limits how many tools a server may have: the
-#: operations stay reachable through viewer_api.
+#: ``ARPES_VIEWER_MCP_TOOLS`` controls which tools the server exposes:
+#:   - ``""`` / ``"full"`` (default): all headless, viewer_*, and op_* tools.
+#:   - ``"compact"``: headless + viewer_* only (no op_*; operations stay
+#:     reachable via ``viewer_api``).
+#:   - ``"small"`` / ``"live"``: curated ~44-tool profile for small/local
+#:     models (7B-14B / Helium class) driving the live viewer.
+#:   - ``"nano"``: ultra-lean ~26-tool profile with 1-sentence descriptions
+#:     for 3B-4B models with 8k-16k context windows.
 TOOLS_ENV = "ARPES_VIEWER_MCP_TOOLS"
+
+#: ``ARPES_VIEWER_MCP_MODE`` controls headless vs live tool sets:
+#:   - ``""`` / ``"auto"`` (default): all tools (subject to ``TOOLS_ENV``).
+#:   - ``"live"``: only ``viewer_*`` and ``op_*`` tools (no duplicate headless tools).
+#:   - ``"headless"``: only headless file/workspace tools (no ``viewer_*`` / ``op_*``).
+MODE_ENV = "ARPES_VIEWER_MCP_MODE"
+
+#: Curated tool list for small models driving the live viewer (``small``/``live``).
+SMALL_PROFILE_TOOLS = frozenset({
+    "viewer_status", "viewer_api_help", "viewer_api", "viewer_render_figure",
+    "viewer_screenshot", "viewer_close_window", "viewer_python",
+    "op_add_files", "op_rows", "op_describe", "op_metadata", "op_rename",
+    "op_remove", "op_save", "op_picture", "op_profile",
+    "op_fermi_edge_search", "op_fermi_edge", "op_shift_energy",
+    "op_batch_process_cuts",
+    "op_normalise", "op_crop", "op_smooth", "op_derivative", "op_curvature",
+    "op_minimum_gradient", "op_cut_arithmetic", "op_extract_cut",
+    "op_fit_peaks", "op_cut_to_k", "op_map_to_k",
+    "op_bz_overlay", "op_bz3d_picture",
+    "op_slice_series", "op_figure_from", "op_figure_add_panel",
+    "op_figure_style", "op_panel_set", "op_panel_annotate",
+    "op_figure_arrange", "op_figure_describe", "op_figure_render",
+    "op_figure_export", "op_session_script",
+})
+
+#: Ultra-lean ~26-tool list for 3B-4B / 8k-16k models (``nano``).
+NANO_PROFILE_TOOLS = frozenset({
+    "viewer_status", "viewer_api_help", "viewer_api",
+    "viewer_render_figure", "viewer_close_window",
+    "op_add_files", "op_rows", "op_describe",
+    "op_fermi_edge_search", "op_fermi_edge", "op_batch_process_cuts",
+    "op_cut_to_k", "op_map_to_k", "op_cut_arithmetic",
+    "op_extract_cut", "op_fit_peaks", "op_bz_overlay",
+    "op_slice_series", "op_figure_from", "op_figure_add_panel",
+    "op_figure_style", "op_panel_set", "op_panel_annotate",
+    "op_figure_arrange", "op_figure_describe", "op_figure_export",
+})
 
 
 def _json_type(parameter) -> dict:
@@ -117,17 +178,89 @@ def _json_type(parameter) -> dict:
 
 
 _ARRAY = {"type": "array", "items": {}}
+_NUM_PAIR = {"type": "array", "items": {"type": "number"}}
+_INT_PAIR = {"type": "array", "items": {"type": "integer"}}
 _AXIS_REF = {"anyOf": [{"type": "integer"}, {"type": "string"}]}
+_PANEL_INDEX = {"anyOf": [{"type": "integer"}, {"type": "string"},
+                          {"type": "array", "items": {"type": "integer"}}],
+                "description": "Panel index (0-based int), list of indices "
+                               "(e.g. [0, 1, 3, 4]), or 'all'."}
 #: The parameters whose annotation says nothing (a default of None): what
 #: they take, so that every argument of every tool has a type -- some
 #: clients, and the smaller models behind them, refuse or misuse a
 #: property without one.
 _UNTYPED = {
-    "x": _AXIS_REF, "y": _AXIS_REF, "along": _AXIS_REF,
+    "x": _AXIS_REF, "y": _AXIS_REF, "along": _AXIS_REF, "axis": _AXIS_REF,
+    "index": _PANEL_INDEX,
+    "panel_title": {"anyOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}],
+                    "description": "Panel title (string, or list of strings matching index)."},
     "ranges": {"type": "object"}, "info": {"type": "object"},
+    "energy_window": _NUM_PAIR,
     "normalise_axes": {"anyOf": [{"type": "integer"}, _ARRAY]},
+    "centres": {"anyOf": [{"type": "number"}, _NUM_PAIR]},
+    "fit_range": _NUM_PAIR,
+    "points": _ARRAY,
+    "span": _INT_PAIR,
+    "lines": {"type": "array", "items": {"type": "object"}},
+    "texts": {"type": "array", "items": {"type": "object"}},
+    "arrows": {"type": "array", "items": {"type": "object"}},
+    "overlays": {"type": "array", "items": {"type": "object"}},
+    ("batch_process_cuts", "names"): {"type": "array", "items": {"type": "string"}},
+    ("batch_process_cuts", "temperature"): {"anyOf": [{"type": "number"}, {"type": "object"}]},
     ("cut_arithmetic", "ranges"): _ARRAY,
 }
+
+#: Explicit typed properties for operations that accept ``**kwargs``, so small
+#: models can pass common fields directly without guessing hidden names.
+_KW_PROPERTIES = {
+    "figure_style": {
+        "journal": _str("Journal preset ('nature_1col', 'nature_2col', 'prb_1col', 'prb_2col', 'science_1col', 'elsevier_1col', 'elsevier_2col', 'slide')."),
+        "width_mm": _num("Page width in mm (e.g. 89 single-col, 170-183 double-col)."),
+        "height_mm": _num("Page height in mm (0 = automatic from panel aspect)."),
+        "font_pt": _num("Base font size in pt (e.g. 7 or 8)."),
+        "dpi": _int("Export resolution in DPI (e.g. 300 or 600)."),
+        "gap_x_mm": _num("Horizontal gap between panels in mm."),
+        "gap_y_mm": _num("Vertical gap between panels in mm."),
+        "edge_labels_only": _bool("Show axis labels on outer edges only."),
+        "inner_tick_numbers": _bool("Show tick numbers on inner panels too."),
+        "shared_levels": _bool("Share one colour scale across all panels."),
+        "shared_ranges": _bool("Share x/y axis limits across all panels."),
+        "equal_aspect": _bool("Lock 1:1 data aspect ratio (True for kx-ky maps)."),
+        "panel_label_position": _str("Panel letter corner ('top left', 'top right', ...)."),
+        "panel_label_inside": _bool("Draw panel letter inside the axes frame."),
+    },
+    "panel_set": {
+        "colormap": _str("Colour map name (e.g. 'blue' with flip=True for white background; "
+                         "'RdBu_r' with flip=False or 'redwhiteblue' with flip=True for red=positive)."),
+        "flip": _bool("Reverse the colour map."),
+        "levels": {"type": "array", "items": {"type": "number"},
+                   "description": "[lo, hi] colour scale limits."},
+        "gamma": _num("Gamma exponent of the colour scale (1.0 = linear)."),
+        "smooth": _bool("Smooth image interpolation (default True)."),
+        "label": _str("Panel letter label (e.g. '(a)')."),
+        "x_label": _str("X-axis label (supports _ and ^ markup, e.g. 'k_x (Å^-1)')."),
+        "y_label": _str("Y-axis label (e.g. 'E − E_F (eV)')."),
+        "x_range": {"type": "array", "items": {"type": "number"},
+                    "description": "[x_min, x_max] axis limits."},
+        "y_range": {"type": "array", "items": {"type": "number"},
+                    "description": "[y_min, y_max] axis limits."},
+        "invert_x": _bool("Invert x-axis direction."),
+        "invert_y": _bool("Invert y-axis direction."),
+        "colorbar": _bool("Show a colour bar on this panel."),
+        "colorbar_position": _str("Where to draw the colour bar: 'right' or 'below'."),
+        "colorbar_ends": _str("Colour bar end labels: 'values', 'high-low', or 'none'."),
+        "colorbar_label": _str("Text label beside the colour bar."),
+        "colorbar_length": _num("Colour bar length fraction (0..1)."),
+        "span": {"type": "array", "items": {"type": "integer"},
+                 "description": "[rows, cols] grid cells spanned at next figure_arrange."},
+        "font_pt": _num("Override font size in pt for this panel (0 = figure default)."),
+        "x_labels": _bool("Show x-axis ticks/label on a free-layout page."),
+        "y_labels": _bool("Show y-axis ticks/label on a free-layout page."),
+    },
+}
+
+#: Varargs operations where the row-name list is required.
+_VARARGS_REQUIRED = {"select", "remove"}
 
 
 def _parameter_notes(doc: str, name: str) -> str:
@@ -159,7 +292,27 @@ def operation_tools() -> list:
         signature = inspect.signature(method)
         properties, required = {}, []
         for parameter in list(signature.parameters.values())[1:]:
-            if parameter.kind in (parameter.VAR_POSITIONAL, parameter.VAR_KEYWORD):
+            if parameter.kind == parameter.VAR_POSITIONAL:
+                note = (_parameter_notes(doc, parameter.name)
+                        or "List of row names from the program's list (op_rows / viewer_rows).")
+                properties[parameter.name] = {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": note,
+                }
+                if name in _VARARGS_REQUIRED:
+                    required.append(parameter.name)
+                continue
+            if parameter.kind == parameter.VAR_KEYWORD:
+                extra_props = _KW_PROPERTIES.get(name, {})
+                for k, v in extra_props.items():
+                    if k not in properties:
+                        properties[k] = dict(v)
+                properties[parameter.name] = {
+                    "type": "object",
+                    "description": (_parameter_notes(doc, parameter.name)
+                                    or f"Additional keyword options for {name}."),
+                }
                 continue
             schema = _json_type(parameter)
             if "type" not in schema:
@@ -168,7 +321,7 @@ def operation_tools() -> list:
             note = _parameter_notes(doc, parameter.name)
             if parameter.name == "name" and not note:
                 note = "A row of the program's list, by its name (viewer_rows)."
-            if note:
+            if note and "description" not in schema:
                 schema["description"] = note
             properties[parameter.name] = schema
             if parameter.default is inspect.Parameter.empty:
@@ -185,8 +338,36 @@ def operation_tools() -> list:
     return out
 
 
-def build_server(workspace: Workspace = None) -> Server:
-    """The server with every tool, on ``workspace`` (a new one by default)."""
+def _first_sentence(text: str, limit: int = 180) -> str:
+    """Shorten a description to a single sentence of at most ``limit`` chars."""
+    import re
+    clean = " ".join(str(text or "").split())
+    clean = clean.replace(" (Needs the program open with --agent-bridge.)", "")
+    parts = re.split(r"(?<=[.!?])\s+", clean, maxsplit=1)
+    first = parts[0] if parts else clean
+    if len(first) <= limit:
+        return first
+    return first[: max(1, limit - 3)].rstrip(" ,;:") + "..."
+
+
+def _condense_tool(tool: Tool) -> Tool:
+    """Compact copy of a Tool for the ``nano`` profile (tiny context budget)."""
+    props = {}
+    for k, schema in (tool.properties or {}).items():
+        copied = dict(schema)
+        if "description" in copied:
+            copied["description"] = _first_sentence(copied["description"], 120)
+        props[k] = copied
+    return Tool(tool.name, _first_sentence(tool.description, 180),
+                tool.function, props, tool.required, read_only=tool.read_only)
+
+
+def build_server(workspace: Workspace = None, *, tools_profile: str = None,
+                 mode: str = None) -> Server:
+    """The server with tools on ``workspace`` (a new one by default).
+    ``tools_profile`` overrides ``ARPES_VIEWER_MCP_TOOLS`` (``full``,
+    ``compact``, ``small``/``live``, ``nano``); ``mode`` overrides
+    ``ARPES_VIEWER_MCP_MODE`` (``auto``, ``live``, ``headless``)."""
     from arpes_viewer.version import VERSION
 
     ws = workspace or Workspace()
@@ -433,23 +614,67 @@ def build_server(workspace: Workspace = None) -> Server:
              lambda code: bridge.request("python", code=code),
              {"code": _str("Python source.")}, ("code",)),
     ]
-    if os.environ.get(TOOLS_ENV, "").strip().casefold() != "compact":
+    profile = (os.environ.get(TOOLS_ENV, "") if tools_profile is None
+               else tools_profile).strip().casefold()
+    eff_mode = (os.environ.get(MODE_ENV, "") if mode is None
+                else mode).strip().casefold()
+    if eff_mode == "headless":
+        tools = [t for t in tools if not t.name.startswith("viewer_")]
+        return Server("arpes-viewer", VERSION, tools, INSTRUCTIONS)
+    if profile != "compact":
         tools += operation_tools()
-    return Server("arpes-viewer", VERSION, tools, INSTRUCTIONS)
+    if eff_mode == "live":
+        tools = [t for t in tools
+                 if t.name.startswith("viewer_") or t.name.startswith("op_")]
+    instructions = INSTRUCTIONS
+    if profile in ("small", "live"):
+        tools = [t for t in tools if t.name in SMALL_PROFILE_TOOLS]
+    elif profile == "nano":
+        tools = [_condense_tool(t) for t in tools if t.name in NANO_PROFILE_TOOLS]
+        instructions = NANO_INSTRUCTIONS
+    return Server("arpes-viewer", VERSION, tools, instructions)
 
 
 def main(argv=None) -> int:
-    """Serve on stdin/stdout until the client goes."""
+    """Serve on stdin/stdout until the client goes.
+
+    Optional flags:
+      --tools full|compact|small|nano   (or ARPES_VIEWER_MCP_TOOLS)
+      --mode  auto|live|headless        (or ARPES_VIEWER_MCP_MODE)
+    """
     argv = list(sys.argv[1:] if argv is None else argv)
     if "--help" in argv or "-h" in argv:
         print(__doc__)
+        print("Options:\n"
+              "  --tools full|compact|small|nano  Tool profile (default: full)\n"
+              "  --mode  auto|live|headless       Server mode (default: auto)")
         return 0
+    tools_profile = None
+    mode = None
+    i = 0
+    while i < len(argv):
+        arg = argv[i]
+        if arg == "--tools" and i + 1 < len(argv):
+            tools_profile = argv[i + 1]
+            i += 2
+        elif arg.startswith("--tools="):
+            tools_profile = arg.split("=", 1)[1]
+            i += 1
+        elif arg == "--mode" and i + 1 < len(argv):
+            mode = argv[i + 1]
+            i += 2
+        elif arg.startswith("--mode="):
+            mode = arg.split("=", 1)[1]
+            i += 1
+        else:
+            i += 1
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     # stdout carries the protocol: anything printed by a loader goes to stderr
     real_stdout = sys.stdout
     sys.stdout = sys.stderr
     try:
-        build_server().serve(sys.stdin, real_stdout)
+        build_server(tools_profile=tools_profile, mode=mode).serve(
+            sys.stdin, real_stdout)
     except KeyboardInterrupt:
         pass
     finally:

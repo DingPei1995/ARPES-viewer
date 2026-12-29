@@ -287,3 +287,94 @@ def test_every_operation_is_a_tool_of_its_own(monkeypatch):
     assert sent[0][1]["args"] == {"name": "cut1", "energy_window": [-0.1, 0.1]}
     monkeypatch.setenv(mcp.TOOLS_ENV, "compact")
     assert not any(n.startswith("op_") for n in mcp.build_server().tools)
+    monkeypatch.setenv(mcp.TOOLS_ENV, "small")
+    small_names = set(mcp.build_server().tools)
+    assert "op_figure_from" in small_names and "op_panel_set" in small_names
+    assert "op_fit_peaks" in small_names and "open_dataset" not in small_names
+    assert len(small_names) < len(names)
+
+
+def test_varargs_and_kwargs_operations_have_typed_mcp_schemas_and_bridge_unpacking(launcher, data_file):
+    """op_figure_from, op_figure_style, op_panel_set, op_select, op_run_tool
+    expose their *names / **kwargs parameters in MCP schemas and unpack them
+    cleanly in AgentBridge.op_api."""
+    from arpes_viewer.agent import server as mcp
+    from arpes_viewer.ui.common import agentbridge
+
+    srv = mcp.build_server()
+    assert "names" in srv.tools["op_figure_from"].properties
+    assert "names" in srv.tools["op_select"].properties
+    assert "names" in srv.tools["op_run_tool"].properties
+    assert {"width_mm", "font_pt", "style"} <= set(srv.tools["op_figure_style"].properties)
+    assert {"panel_title", "colormap", "flip", "colorbar", "colorbar_position", "attributes"} <= set(
+        srv.tools["op_panel_set"].properties)
+
+    bridge = agentbridge.start(launcher)
+    try:
+        ask = lambda op, **args: bridge.answer(json.dumps(
+            {"token": bridge.token, "op": op, "args": args}))[0]
+        assert ask("add_files", paths=[data_file])["ok"]
+        # op_select via names=[...]
+        sel = ask("api", operation="select", args={"names": ["cut1"]})
+        assert sel["ok"] and sel["result"] == ["cut1"]
+        # op_figure_from via names=[...]
+        fig = ask("api", operation="figure_from", args={"names": ["cut1"], "title": "MCP Fig"})
+        assert fig["ok"] and len(fig["result"]["panels"]) == 1
+        # op_figure_style via flat kwargs AND nested style dict
+        styled = ask("api", operation="figure_style",
+                     args={"title": "MCP Fig", "width_mm": 170.0, "style": {"font_pt": 8.0}})
+        assert styled["ok"] and styled["result"]["page_mm"][0] == pytest.approx(170.0, abs=0.5)
+        assert styled["result"]["font_pt"] == 8.0
+        # op_panel_set via panel_title AND nested attributes dict with title
+        p1 = ask("api", operation="panel_set",
+                 args={"title": "MCP Fig", "index": 0, "panel_title": "LH",
+                       "colormap": "blue", "flip": True, "colorbar": True})
+        assert p1["ok"] and p1["result"]["panels"][0]["title"] == "LH"
+        assert p1["result"]["panels"][0]["colormap"] == "blue"
+        assert p1["result"]["panels"][0]["flip"] is True
+        p2 = ask("api", operation="panel_set",
+                 args={"title": "MCP Fig", "index": 0, "attributes": {"title": "LV"}})
+        assert p2["ok"] and p2["result"]["panels"][0]["title"] == "LV"
+        ask("close_window", window="MCP Fig")
+    finally:
+        bridge.stop()
+
+
+def test_nano_profile_modes_and_error_recovery():
+    """Nano profile exposes <=28 compact tools with <=180-char descriptions;
+    mode='live'/'headless' cleanly separates tool sets; bad tool calls return
+    a structured parameter hint for small-model self-recovery."""
+    from arpes_viewer.agent import server as mcp
+    from arpes_viewer.agent.protocol import Server, Tool
+
+    full = mcp.build_server(tools_profile="full")
+    small = mcp.build_server(tools_profile="small")
+    nano = mcp.build_server(tools_profile="nano")
+    assert len(nano.tools) <= 28
+    assert len(nano.tools) < len(small.tools) < len(full.tools)
+    assert "op_batch_process_cuts" in nano.tools
+    assert "op_batch_process_cuts" in small.tools
+    for tool in nano.tools.values():
+        assert len(tool.description) <= 180, (tool.name, len(tool.description))
+    nano_size = len(json.dumps([t.spec() for t in nano.tools.values()]))
+    full_size = len(json.dumps([t.spec() for t in full.tools.values()]))
+    assert nano_size < full_size * 0.25
+
+    headless = mcp.build_server(mode="headless")
+    assert "open_dataset" in headless.tools
+    assert not any(n.startswith(("viewer_", "op_")) for n in headless.tools)
+    live = mcp.build_server(mode="live")
+    assert "open_dataset" not in live.tools
+    assert "viewer_status" in live.tools and "op_rows" in live.tools
+
+    # TypeError recovery hint includes required args and example JSON
+    demo = Server("demo", "0", [
+        Tool("add", "Add two numbers", lambda a, b=1: a + b,
+             {"a": {"type": "integer"}, "b": {"type": "integer"}}, ("a",))
+    ])
+    err = demo.call("add", {"wrong": 3})
+    assert err["isError"]
+    msg = err["content"][0]["text"]
+    assert "requires: a" in msg and "takes: a, b" in msg and '"a":' in msg
+
+

@@ -1063,3 +1063,202 @@ def test_per_point_values_of_a_scan(program, tmp_path):
     assert table["columns"][:3] == ["point", "deflx", TC] and table["points"] == 3
     assert table["values"][TC] == [20.0, 21.0, 22.5]
     assert L.per_point("cut1")["columns"] == []
+
+
+def test_extract_cut_and_fit_peaks(program):
+    """L.extract_cut takes constant-axis and arbitrary cuts from a 3-D map;
+    L.fit_peaks fits single-MDC peaks and computes two-peak separation."""
+    from arpes_viewer.ui.common.live import Live
+    L = Live(program)
+    # Constant-axis slit cut from angle map
+    slit_cut = L.extract_cut("map1", axis=0, value=0.0, half_width=1.0)
+    assert L.describe(slit_cut)["kind"] == "cut"
+    assert L.data(slit_cut).values.shape == (SLIT.size, EKIN.size)
+    # Arbitrary path cut from k-map
+    kmap = L.map_to_k("map1")
+    arb = L.extract_cut(kmap, points=[(-0.1, -0.1), (0.1, 0.1)])
+    assert L.describe(arb)["kind"] == "cut"
+    assert L.data(arb).values.ndim == 2
+    # Two-peak MDC fit via fit_peaks
+    k = np.linspace(-1.0, 1.0, 201)
+    e = np.linspace(-0.5, 0.1, 61)
+    g = 0.06
+    mdc = 100.0 * (g / 2) ** 2 / ((k + 0.35) ** 2 + (g / 2) ** 2) \
+        + 80.0 * (g / 2) ** 2 / ((k - 0.15) ** 2 + (g / 2) ** 2) + 5.0
+    img = np.tile(mdc[:, None], (1, e.size))
+    row = L.add("two_peak", "cut", [k, e], img, labels=["k (Å⁻¹)", "E - E_F (eV)"])
+    fit = L.fit_peaks(row, along="k", centres=[-0.33, 0.17],
+                      ranges={"energy": [-0.12, -0.08]}, fit_range=[-0.8, 0.6],
+                      width=0.07)
+    assert fit["success"] and len(fit["peaks"]) == 2
+    assert fit["peaks"][0]["centre"] == pytest.approx(-0.35, abs=0.01)
+    assert fit["peaks"][1]["centre"] == pytest.approx(0.15, abs=0.01)
+    assert fit["delta"] == pytest.approx(0.50, abs=0.01)
+    assert fit["delta_error"] >= 0.0
+
+
+def test_mixed_figure_batch_panel_set_annotations_and_bz_labels(program, tmp_path):
+    """Mixed map+cut+XY figure composition, batch panel_set with panel_title,
+    panel_annotate (lines/texts/arrows/overlays), and zone_color/zone_labels."""
+    from arpes_viewer.ui.common.live import Live
+    L = Live(program)
+    kmap = L.map_to_k("map1")
+    L.bz_overlay(kmap, space_group=221, a=3.0)
+
+    # BZ labels inherit zone_color when specified, and zone_labels=False hides them
+    fig_black = L.slice_series(kmap, values=[16.45], cols=1, colormap="blue",
+                               flip=True, zone_color="#000000", title="bz_black")
+    win_black = L._figure("bz_black")
+    assert all(t.color == "#000000" for t in win_black.figure.panels[0].texts)
+    fig_nolab = L.slice_series(kmap, values=[16.45], cols=1, zone_labels=False,
+                               title="bz_nolab")
+    assert fig_nolab["panels"][0]["texts"] == 0
+
+    # slice_grid gives a helpful error on a 2-D cut
+    with pytest.raises(ValueError, match="figure_from"):
+        L.slice_grid(["cut1"], values=[16.4])
+
+    # figure_from accepts a list argument
+    fig = L.figure_from(["cut1", "cut1"], title="mixed_fig")
+    assert len(fig["panels"]) == 2
+    # Insert a map slice as panel (a) spanning 2 rows, and append a blank XY panel
+    fig = L.figure_add_panel("mixed_fig", name=kmap, axis=2, value=16.45,
+                             colormap="blue", flip=True, zone_color="#000000",
+                             span=(2, 1), position=0, panel_title="16.45 eV")
+    assert len(fig["panels"]) == 3 and fig["panels"][0]["title"] == "16.45 eV"
+    fig = L.figure_add_panel("mixed_fig", name="", panel_title="Delta k vs T")
+    assert len(fig["panels"]) == 4 and fig["panels"][3]["kind"] == "stack"
+
+    # Batch panel_set + panel_title (string and per-panel list; no collision with figure window title)
+    fig = L.panel_set("mixed_fig", index=[1, 2], colormap="blue", flip=True,
+                      panel_title=["LH", "LV"],
+                      colorbar=True, colorbar_position="below",
+                      colorbar_ends="high-low")
+    assert fig["panels"][1]["colorbar"] is True
+    assert fig["panels"][1]["colorbar_position"] == "below"
+    assert fig["panels"][1]["colorbar_ends"] == "high-low"
+    assert [fig["panels"][1]["title"], fig["panels"][2]["title"]] == ["LH", "LV"]
+
+    # figure_arrange followed by figure_style(width_mm=180) automatically reflows frames
+    arranged = L.figure_arrange("mixed_fig", rows=2, cols=3)
+    right_before = max(p["frame_mm"][0] + p["frame_mm"][2] for p in arranged["panels"])
+    widened = L.figure_style("mixed_fig", width_mm=180.0, font_pt=8.0)
+    right_after = max(p["frame_mm"][0] + p["frame_mm"][2] for p in widened["panels"])
+    assert right_after > right_before + 40.0
+
+    # panel_annotate: reference line, text, arrow, and error-bar scatter overlay
+    fig = L.panel_annotate(
+        "mixed_fig", index=0,
+        lines=[{"axis": "x", "value": 0.0, "color": "#d62020", "style": "solid"}],
+        texts=[{"x": 0.0, "y": 0.0, "text": "Γ", "color": "#000000", "bold": True}],
+        arrows=[{"x0": -0.1, "y0": 0.0, "x1": 0.1, "y1": 0.0, "color": "#000000"}])
+    assert fig["panels"][0]["lines"] == 1 and fig["panels"][0]["arrows"] == 1
+    fig = L.panel_annotate(
+        "mixed_fig", index=3,
+        overlays=[{"xs": [15, 50, 80, 120], "ys": [0.21, 0.19, 0.18, 0.17],
+                   "y_errors": [0.002, 0.002, 0.002, 0.002],
+                   "marker": "o", "line": False, "color": "#1f4fa8"}])
+    assert fig["panels"][3]["overlays"] == 1
+    assert fig["panels"][3]["x_range"][0] < 15 and fig["panels"][3]["x_range"][1] > 120
+    # figure_render creates missing parent directories automatically
+    rendered = L.figure_render("mixed_fig", str(tmp_path / "nested" / "mixed.png"), dpi=100)
+    assert os.path.exists(rendered["png"])
+
+
+def test_batch_process_cuts_fermi_warning_journal_and_quick_help(program, tmp_path):
+    """L.help('quick'), fermi_edge wide-axis warning, batch_process_cuts, and
+    figure_style(journal=...) all work end to end."""
+    from arpes_viewer.ui.common.live import Live
+    L = Live(program)
+    quick = L.help("quick")
+    assert len(quick) < 5000 and "batch_process_cuts" in quick and "RdBu_r" in quick
+
+    # Wide energy axis (>0.6 eV) with energy_window=None emits a warning
+    wide_e = np.linspace(15.5, 16.8, 260)
+    wide_cut = np.tile(_edge(wide_e), (SLIT.size, 1))
+    wide_row = L.add("wide_cut", "cut", [SLIT, wide_e], wide_cut,
+                     labels=["Angle (°)", "Kinetic energy (eV)"],
+                     info={"temperature": 20.0})
+    fit = L.fermi_edge(wide_row, energy_window=None, temperature=20.0)
+    assert "warning" in fit and "energy_window" in fit["warning"]
+
+    # batch_process_cuts runs Fermi fit + cut_to_k in one call and writes PNGs
+    batch = L.batch_process_cuts(
+        ["cut1", wide_row], deflector_deg=0.0,
+        picture_dir=str(tmp_path / "fermi_pics"))
+    assert len(batch["rows"]) == 2
+    assert len(batch["results"]) == 2
+    assert all(os.path.isfile(r["picture"]) for r in batch["results"])
+    assert batch["ef_spread_meV"] >= 0.0
+
+    # figure_style(journal=...) applies preset width_mm and font_pt
+    fig = L.figure_from(batch["rows"], title="journal_fig")
+    styled = L.figure_style("journal_fig", journal="nature_2col")
+    assert styled["page_mm"][0] == pytest.approx(183.0, abs=0.5)
+    assert styled["font_pt"] == 7.0
+    overridden = L.figure_style("journal_fig", journal="prb_1col", font_pt=9.0)
+    assert overridden["page_mm"][0] == pytest.approx(85.725, abs=0.5)
+    assert overridden["font_pt"] == 9.0
+    L.close("journal_fig")
+
+
+def test_assistant_profiles_templates_and_step_preview(program, tmp_path, monkeypatch):
+    """MCP model-tier selector (full/small/nano), quick ARPES task templates,
+    and PNG thumbnail preview in Section 4."""
+    from PyQt5.QtGui import QImage, QColor
+    from arpes_viewer.ui.common import assistant
+    monkeypatch.setenv("ARPES_VIEWER_CONFIG_DIR", str(tmp_path / "config"))
+    monkeypatch.setattr(program, "_agent_bridge", None, raising=False)
+    monkeypatch.setattr(program, "_command_folder", None, raising=False)
+
+    # mcp_settings and build_prompt for small / nano tiers
+    small_cfg = json.loads(assistant.mcp_settings("small"))
+    assert small_cfg["mcpServers"]["arpes-viewer"]["env"]["ARPES_VIEWER_MCP_TOOLS"] == "small"
+    nano_prompt = assistant.build_prompt(
+        "mcp", str(tmp_path), str(tmp_path / "out"), mcp_profile="nano")
+    assert "--tools nano" in nano_prompt
+    assert 'viewer_api_help("quick")' in nano_prompt
+    assert "op_add_files" in nano_prompt
+
+    # Dialog widgets: templates, profile persistence, and PNG step preview
+    dialog = assistant.AssistantDialog(program)
+    try:
+        dialog.mode_mcp.setChecked(True)
+        idx_nano = dialog.mcp_profile_combo.findData("nano")
+        assert idx_nano >= 0
+        dialog.mcp_profile_combo.setCurrentIndex(idx_nano)
+        assert dialog.mcp_profile() == "nano"
+        assert "--tools nano" in dialog.prompt()
+
+        first_tmpl = next(iter(dialog.template_buttons.values()))
+        first_tmpl.click()
+        assert "Brillouin zone" in dialog.extra_edit.toPlainText()
+
+        # Save settings and verify mcp_profile restores
+        dialog._save()
+        again = assistant.AssistantDialog(program)
+        try:
+            assert again.mode() == "mcp"
+            assert again.mcp_profile() == "nano"
+        finally:
+            again.close()
+
+        # Step PNG preview displays thumbnail when a step log mentions an existing PNG
+        img_path = tmp_path / "preview_fig.png"
+        img = QImage(64, 48, QImage.Format_RGB32)
+        img.fill(QColor("#2ca6cd"))
+        assert img.save(str(img_path), "PNG")
+        dialog._update_step_preview(f"Rendered figure to {img_path}\n")
+        assert not dialog._preview_box.isHidden()
+        assert dialog.step_preview.pixmap() is not None
+        assert not dialog.step_preview.pixmap().isNull()
+        dialog._update_step_preview("plain text with no image")
+        assert dialog._preview_box.isHidden()
+    finally:
+        bridge = getattr(program, "_agent_bridge", None)
+        if bridge is not None:
+            bridge.stop()
+            program._agent_bridge = None
+        dialog.close()
+
+

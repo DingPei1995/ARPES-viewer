@@ -112,7 +112,8 @@ références à côté du code : [lecture des données](../arpes_viewer/loader/R
 - [7.5 Autres façons de démarrer](#75-autres-façons-de-démarrer)
 - [7.6 Les règles de travail de l'agent](#76-les-règles-de-travail-de-lagent)
 - [7.7 Exemple : un agent, de la configuration à la figure](#77-exemple--un-agent-de-la-configuration-à-la-figure)
-- [7.8 Limites et bonnes pratiques](#78-limites-et-bonnes-pratiques)
+- [7.8 Paliers de modèles et limites de capacité](#78-paliers-de-modèles-et-limites-de-capacité)
+- [7.9 Limites et bonnes pratiques](#79-limites-et-bonnes-pratiques)
 
 **[Partie 8 — Entretien](#partie-8--entretien)**
 
@@ -2498,35 +2499,54 @@ l'utiliser.
             │                                 └──────────────────────────┘
 ```
 
-- **Les opérations `L`.** Une cinquantaine d'opérations documentées sur les
+- **Les opérations `L`.** Plus de soixante opérations documentées sur les
   lignes nommées de la liste principale (`arpes_viewer/ui/common/live.py`) :
   `L.rows()`, `L.add_files(...)`, `L.fermi_edge_search(...)`,
-  `L.fermi_edge(...)`, `L.map_to_k(...)`, `L.kz_to_k(...)`,
-  `L.bz_overlay(...)`, `L.cut_arithmetic(...)`, `L.slice_series(...)`,
-  `L.figure_render(...)` … Chacune ajoute de nouvelles lignes au lieu de
-  modifier les anciennes, n'écrase jamais un fichier et n'attend jamais un
-  clic. Une ligne se désigne par son nom, son numéro dans `L.rows()` ou le
-  chemin de son fichier.
+  `L.fermi_edge(...)`, `L.batch_process_cuts(...)`, `L.map_to_k(...)`,
+  `L.kz_to_k(...)`, `L.bz_overlay(...)`, `L.cut_arithmetic(...)`,
+  `L.extract_cut(...)`, `L.fit_peaks(...)`, `L.slice_series(...)`,
+  `L.figure_from(...)`, `L.figure_add_panel(...)`,
+  `L.figure_style(journal=...)`, `L.panel_set(...)`,
+  `L.panel_annotate(...)`, `L.figure_render(...)` … Chacune ajoute de
+  nouvelles lignes au lieu de modifier les anciennes, n'écrase jamais un
+  fichier et n'attend jamais un clic. Une ligne se désigne par son nom, son
+  numéro dans `L.rows()` ou le chemin de son fichier.
 - **La référence `API.md`** (`arpes_viewer/agent/API.md`, dans le programme
   installé) liste toutes les opérations, les boutons du panneau d'outils, les
   outils MCP et les calculs de `tools/`, avec leurs paramètres. Elle est
   générée à partir du programme, donc toujours à jour ; l'agent la lit au
-  lieu du code source. `L.help()` affiche la même liste.
+  lieu du code source. `L.help()` affiche la même liste, et `L.help("quick")`
+  (ou `viewer_api_help("quick")`) renvoie un aide-mémoire ARPES compact
+  (~3 Ko) conçu pour les petits modèles.
 - **Trois voies** vers les mêmes opérations :
-  1. **Dossier de commandes** (recommandé) : l'agent écrit un petit fichier
-     Python par étape dans `<results>/_agent/viewer_cmd/` ; le programme
-     l'exécute et écrit ce qu'il a affiché dans `<results>/_agent/out/`. Toute
-     application IA qui lit et écrit des fichiers convient, et chaque étape
-     est conservée comme fichier.
-  2. **MCP** : l'application IA appelle le programme par son serveur MCP
-     (`arpes-viewer-mcp`) ; quand le programme est lancé avec le pont agent,
-     chaque opération est aussi un outil MCP à part entière, `op_<nom>`
-     (`op_fermi_edge`, `op_kz_align_fermi`, `op_map_to_k` …), ses arguments
-     typés et décrits d'après l'opération elle-même, qu'un modèle appelle en
-     une étape ; `viewer_api` appelle n'importe laquelle par son nom. Les
-     petits modèles locaux trouvent ainsi le bon outil bien plus sûrement.
-     Pour une application qui limite le nombre d'outils d'un serveur,
-     `ARPES_VIEWER_MCP_TOOLS=compact` retire les outils `op_*`.
+  1. **Dossier de commandes** (sans configuration, idéal pour les grands
+     modèles) : l'agent écrit un petit fichier Python par étape dans
+     `<results>/_agent/viewer_cmd/` ; le programme l'exécute et écrit ce
+     qu'il a affiché dans `<results>/_agent/out/`. Toute application IA qui
+     lit et écrit des fichiers convient, et chaque étape est conservée comme
+     fichier.
+  2. **MCP** (recommandé pour tous les modèles, et indispensable pour les
+     petits modèles ou modèles locaux) : l'application IA appelle le programme
+     par son serveur MCP (`arpes-viewer-mcp`) ; quand le programme est lancé
+     avec le pont agent, chaque opération est aussi un outil MCP à part
+     entière, `op_<nom>` (`op_fermi_edge`, `op_batch_process_cuts`,
+     `op_map_to_k`, `op_slice_series`, `op_panel_set`, `op_panel_annotate` …),
+     ses arguments typés et décrits d'après l'opération elle-même, qu'un
+     modèle appelle en une étape sans écrire de Python ; `viewer_api` appelle
+     n'importe laquelle par son nom. Quatre profils d'outils
+     (`ARPES_VIEWER_MCP_TOOLS` ou `--tools`) s'adaptent à la taille du modèle
+     et à sa fenêtre de contexte :
+     - `full` (par défaut) : tous les outils sans fenêtre, `viewer_*` et `op_*` ;
+     - `small` (`--tools small`) : ~44 outils sélectionnés pour la fenêtre
+       active (sans doublons sans fenêtre), pour les modèles 7B–14B / Helium ;
+     - `nano` (`--tools nano`) : ~26 outils essentiels avec descriptions en
+       une phrase (<25 % de la taille du schéma complet), pour les modèles
+       locaux 3B–4B à contexte 8k–16k ;
+     - `compact` (`--tools compact`) : sans fenêtre + `viewer_*` uniquement.
+     Les options `--mode live` ou `--mode headless` (`ARPES_VIEWER_MCP_MODE`)
+     restreignent le serveur aux seuls outils en direct ou sans fenêtre. En
+     cas d'argument erroné, le serveur répond avec les paramètres requis et
+     un exemple JSON minimal pour permettre l'auto-correction.
   3. **Scripts sans écran** : les calculs de `arpes_viewer/tools/` et
      l'espace de travail sans fenêtre, pour un script à conserver.
 - **Fenêtres.** Une fenêtre qu'une opération n'ouvre que pour la piloter (un
@@ -2559,11 +2579,16 @@ Cliquez sur **AI assistant...** en haut du panneau d'outils.
    - *Keep the list tidy* : proposer à la fin de retirer les lignes
      intermédiaires.
 
-   Puis écrivez votre demande avec vos mots : quelles données, quelles étapes,
-   quelles figures.
-3. **Votre application IA.** *Works in folders* (recommandé ; rien à
-   configurer) ou *Uses MCP tools* (le prompt explique comment connecter
-   l'application une fois).
+   Cliquez sur l'un des quatre **modèles rapides ARPES** (*Iso-energy + BZ*,
+   *Dichroism (LD/CD)*, *Temp series + MDC fit*, *kz Dispersion*) pour remplir
+   une demande prête à éditer, ou écrivez votre demande avec vos propres mots.
+3. **Votre application IA.** Choisissez *Works in folders (frontier models)*
+   (sans configuration) ou *Uses MCP tools (best for small/local models)* et
+   sélectionnez le **palier de modèle MCP** (*Frontier / full*, *Small 7B–14B /
+   small* ou *Nano 3B–4B / nano*). Choisir `small` ou `nano` ajoute
+   automatiquement `ARPES_VIEWER_MCP_TOOLS` (et `--tools`) à la configuration
+   MCP générée et bascule sur un prompt plus court adapté aux petits modèles
+   (voir [§7.8](#78-paliers-de-modèles-et-limites-de-capacité)).
 4. Cliquez sur **Copy the prompt and start**. Le programme se met à l'écoute
    et le prompt est dans le presse-papiers. **Show the prompt** l'affiche : les
    dossiers, l'emplacement d'`API.md`, la façon d'envoyer les étapes et les
@@ -2578,7 +2603,9 @@ Cliquez sur **AI assistant...** en haut du panneau d'outils.
 
 - **La liste des étapes** (à droite) : chaque étape exécutée par l'agent, avec
   son heure et ✓, ou ✗ en rouge en cas d'échec. Cliquez sur une étape pour voir
-  ce qu'elle a affiché.
+  ce qu'elle a affiché — et dès qu'une étape a écrit une figure PNG ou une
+  image de contrôle du front de Fermi, un **aperçu miniature** s'affiche à
+  côté du journal pour vérification immédiate.
 - **Le voyant d'état** sur le bouton **AI assistant**, même fenêtre fermée :
   gris à l'arrêt, vert en cours, jaune en pause, rouge une étape échouée ou des
   commandes qui ne sont plus exécutées. Fermer la fenêtre n'arrête pas l'agent.
@@ -2605,14 +2632,17 @@ Cliquez sur **AI assistant...** en haut du panneau d'outils.
 ## 7.5 Autres façons de démarrer
 
 - **Claude Code ou une autre application MCP.** Dans l'AI assistant,
-  choisissez *Uses MCP tools* : le programme active son pont agent et le prompt
-  contient la commande pour ajouter le serveur, pour Claude Code
-  `claude mcp add arpes-viewer -- python -m arpes_viewer.agent`. Si votre
+  choisissez *Uses MCP tools* et votre palier de modèle : le programme active
+  son pont agent et le prompt contient la commande pour ajouter le serveur,
+  pour Claude Code `claude mcp add arpes-viewer -- python -m arpes_viewer.agent`
+  (avec `--tools small` ou `--tools nano` pour les petits modèles). Si votre
   application charge les définitions d'outils à la demande, faites-lui charger
   tous les outils arpes-viewer en une fois.
 - **À la main.** Lancez le programme avec le pont activé
   (`arpes-viewer --agent-bridge`), ajoutez `arpes-viewer-mcp` aux serveurs MCP
-  de l'application et indiquez `API.md` à l'agent.
+  de l'application (avec `args: ["--tools", "small"]` ou
+  `env: {"ARPES_VIEWER_MCP_TOOLS": "nano"}` si souhaité) et indiquez `API.md`
+  (ou `viewer_api_help("quick")`) à l'agent.
 - **Le dossier de commandes sans le panneau.** `agentic/launch_viewer.py`
   lance le programme à l'écoute d'un dossier de votre choix ;
   `agentic/README.md` est le guide pas à pas, avec des demandes à copier dans
@@ -2638,15 +2668,20 @@ arpes_viewer.agent`). Ajoutez-la aux serveurs MCP du client, p. ex. dans
 ```json
 {
   "mcpServers": {
-    "arpes-viewer": {"command": "arpes-viewer-mcp"}
+    "arpes-viewer": {
+      "command": "arpes-viewer-mcp",
+      "args": ["--tools", "small"]
+    }
   }
 }
 ```
 
-(Avec une copie du dépôt plutôt que `pip install` : `"command": "python",
-"args": ["-m", "arpes_viewer.agent"], "cwd": "<le dossier ARPES-viewer>"`.)
-Le serveur parle MCP sur stdin/stdout et ne demande rien de plus que les
-dépendances du programme.
+(Omettez `"args"` pour le profil `full` par défaut ; passez `"--tools",
+"nano"` pour un modèle local 3B–4B, ou `"--mode", "headless"` sans interface
+graphique. Avec une copie du dépôt plutôt que `pip install` :
+`"command": "python", "args": ["-m", "arpes_viewer.agent", "--tools", "small"],
+"cwd": "<le dossier ARPES-viewer>"`.) Le serveur parle MCP sur stdin/stdout et
+ne demande rien de plus que les dépendances du programme.
 
 **Outils sans fenêtre** — ils utilisent les lecteurs et les algorithmes du
 programme :
@@ -2682,12 +2717,14 @@ arpes-viewer --agent-bridge
 sélection — `fermi`, `kcut`, `kmap`, `bz3d`, `figure`, `notch3d`,
 `combine`…), `viewer_windows`, `viewer_screenshot` (une image de n'importe
 laquelle de ses fenêtres, pour que l'agent vérifie ce qu'il a fait),
-`viewer_figure` et `viewer_render_figure` (une figure en chiffres — page,
-cadres, titres, niveaux, tailles de texte — et écrite en PNG telle qu'elle
-sera imprimée), `viewer_close_window` et `viewer_python` (du Python exécuté dans le
-programme, avec `A` = son module principal — pour remplir les champs d'une
-fenêtre et cliquer ses boutons). Un résultat sans fenêtre rejoint la liste
-par `save_datasets` vers un `.nxs` puis `viewer_add_files`.
+`viewer_api_help` et `viewer_api` (lister les opérations, appeler une par
+son nom, ou passer `"quick"` pour l'aide-mémoire compact), les outils typés
+`op_<nom>`, `viewer_figure` et `viewer_render_figure` (une figure en chiffres
+— page, cadres, titres, niveaux, tailles de texte — et écrite en PNG telle
+qu'elle sera imprimée), `viewer_close_window` et `viewer_python` (du Python
+exécuté dans le programme, avec `A` = son module principal — pour remplir les
+champs d'une fenêtre et cliquer ses boutons). Un résultat sans fenêtre rejoint
+la liste par `save_datasets` vers un `.nxs` puis `viewer_add_files`.
 
 **Sécurité.** Le pont est éteint sauf demande ; il n'écoute que sur
 127.0.0.1 (pas sur le réseau) et ne répond qu'aux requêtes portant le jeton
@@ -2710,11 +2747,11 @@ répète. Vous pouvez en ajouter, ou en remplacer une, dans votre demande.
 | Après l'ajout des données, comparer les lignes au dossier et signaler ce qui a été laissé de côté, non reconnu ou signalé | des spectres seuls dans le dossier d'une carte, ou des fichiers qu'aucun lecteur ne prend, ne doivent pas passer inaperçus |
 | Dire quelle partie d'un nom de ligne vient du nom de fichier et laquelle des métadonnées enregistrées ; marquer ce qui est deviné | tout le monde lit ces noms ensuite |
 | Nommer une ligne traitée d'après sa source, plus une étiquette entre crochets par étape, prise dans le tableau de `L.naming()` (`Map80eV [norm] [E-E_F] [k]`), aussi pour ses propres noms | la liste se trie par ce qui a été fait ([§1.5](#15-types-de-données)) |
-| Chercher une opération (`L.help()`, `L.tools()`, `L.functions()`) avant tout calcul propre ; ne jamais modifier les tables internes du programme ; s'il manque une opération, dire laquelle et demander | des résultats reproductibles, avec leur historique |
-| Niveau de Fermi : ajuster les données brutes, ligne par ligne, sur l'axe propre de la ligne (`L.fermi_edge_search`), dessiner chaque ajustement ; les lignes de même énergie de photon et de passage doivent concorder ; quand les données ne tranchent pas, demander une fois | la chute la plus raide n'est pas toujours le front ; une seule fenêtre ne convient pas à tous les axes |
-| Enchaîner les étapes en un appel (`L.map_to_k(row, ef=…, normalise_axes=(1, 2))`) pour que seules les lignes finales soient listées ; ne retirer des lignes qu'avec votre accord | une liste qui reste lisible |
-| Essayer les figures dans `check/`, publier une version par figure dans `figures/FigureN/`, mettre de côté les versions remplacées | un seul fichier final par figure |
-| Les grandeurs signées (dichroïsme, différences) ont une palette divergente aux niveaux symétriques | le signe doit se lire |
+| Chercher une opération (`L.help()`, `L.help("quick")`, `L.tools()`, `L.functions()`) avant tout calcul propre ; ne jamais modifier les tables internes du programme ; s'il manque une opération, dire laquelle et demander | des résultats reproductibles, avec leur historique |
+| Niveau de Fermi : ajuster les données brutes, ligne par ligne, sur l'axe propre de la ligne (`L.fermi_edge_search`, ou `L.batch_process_cuts` pour une série de coupes), dessiner chaque ajustement ; les lignes de même énergie de photon et de passage doivent concorder ; quand les données ne tranchent pas, demander une fois | la chute la plus raide n'est pas toujours le front ; une seule fenêtre ne convient pas à tous les axes |
+| Enchaîner les étapes en un appel (`L.map_to_k(row, ef=…, normalise_axes=(1, 2))`, `L.batch_process_cuts(...)`) pour que seules les lignes finales soient listées ; ne retirer des lignes qu'avec votre accord | une liste qui reste lisible |
+| Essayer les figures dans `check/`, publier une version par figure dans `figures/FigureN/`, mettre de côté les versions remplacées ; utiliser les préréglages de revue (`figure_style(journal="nature_2col")`) | un seul fichier final par figure, format de publication cohérent |
+| Les grandeurs signées (dichroïsme, différences) ont une palette divergente (`RdBu_r` avec `flip=False`, ou `redwhiteblue` avec `flip=True` pour rouge = positif) aux niveaux symétriques ; les intensités utilisent `blue` avec `flip=True` (fond blanc) | le signe et le contraste restent immédiatement lisibles |
 | Sorties compactes : `L.rows(compact=True)`, `L.profile(..., summary=True)`, tableaux dans des fichiers | moins de jetons, moins d'envoi au fournisseur |
 | Ne jamais supprimer ni écraser ; demander avant chaque paramètre physique (si coché) | vos données et vos décisions restent les vôtres |
 
@@ -2805,15 +2842,81 @@ le dossier des résultats contient les figures, les images des ajustements et
 chaque fichier de commandes, qui gardent ensemble la trace exacte de ce qui a
 été fait.
 
-## 7.8 Limites et bonnes pratiques
+## 7.8 Paliers de modèles et limites de capacité
+
+Tous les modèles d'IA ne gèrent pas les chaînes de traitement ARPES de la
+même manière. Les petits modèles locaux (3B–4B) et les modèles rapides
+intermédiaires (7B–14B / gamme Helium) disposent d'une fenêtre de contexte
+plus courte et génèrent moins bien de longs scripts Python, mais ils
+réussissent de façon fiable le traitement ARPES courant et les figures de
+publication dès qu'ils passent par la **voie MCP** avec un profil d'outils
+adapté.
+
+| Palier (exemples) | Voie et profil recommandés | Ce qu'il réussit de façon fiable | Limite de capacité (quand découper ou monter en gamme) |
+|---|---|---|---|
+| **Nano** (3B–4B, contexte 8k–16k — Qwen-4B, Phi-4-mini, Gemma-4B) | **MCP** (`--tools nano`, ~26 outils compacts) + `viewer_api_help("quick")` | Chargement des fichiers, `batch_process_cuts`, `map_to_k`, `bz_overlay`, figures multi-panneaux uniformes (`slice_series` + `figure_style(journal=...)`), export PNG/PDF | **Ne pas utiliser le dossier de commandes** (les scripts Python libres échouent souvent). Limiter chaque message à **une étape de traitement ou une figure uniforme**. Ne pas lui confier d'orchestration multi-figures ni de fronts de Fermi ambigus. |
+| **Small / Local** (7B–14B ou cloud léger — Helium, Qwen-7B/14B, Llama-8B) | **MCP** (`--tools small`, ~44 outils actifs) | Tout ce que fait Nano + **figures de publication mixtes** (`figure_add_panel`, `span=(2,1)`, lignes de coupe), **dichroïsme linéaire et circulaire** (`cut_arithmetic`, palette divergente `RdBu_r`), **ajustement quantitatif de pics MDC/EDC** (`fit_peaks`) et panneaux XY à barres d'erreur (`panel_annotate`) | Garder **une figure complexe par tour** (empiler 8+ règles de mise en page dans un seul tour entraîne des styles oubliés). Fournir les positions initiales de pics ainsi que Γ et la maille ; vérifier manuellement tout front de Fermi non trivial. |
+| **Frontier** (Claude Opus/Sonnet, GPT-5, Gemini Pro) | **Dossier de commandes** (zéro configuration) ou **MCP** (`--tools full`) | Chaînes complètes de temps de faisceau multi-figures, fronts de Fermi ambigus (énergie de passage 20), calibration `kz` en énergie de photon (`kz_align_fermi`, `kz_to_k`), suivi de dispersions multi-bandes (`line_fit`), comparaisons DFT / Wannier et rapports Markdown/PDF/PPTX | Exige toujours la validation du physicien pour les paramètres physiques (`E_F`, `Γ`, `V_0`, orientation) et l'interprétation scientifique. |
+
+### Exemples illustrés par palier
+
+**Exemple A — Contours à énergie constante avec zone de Brillouin (paliers Nano et Small).**
+Une figure 4×2 d'iso-énergies (`E_F` jusqu'à `−0.7 eV`, palette `blue` inversée
+sur fond blanc, zone de Brillouin hexagonale noire en tirets, largeur Nature
+double colonne, barre de couleur inférieure sans débordement) ne demande que
+cinq appels MCP structurés : `op_fermi_edge_search` → `op_fermi_edge` →
+`op_map_to_k` → `op_bz_overlay` → `op_slice_series` +
+`op_figure_style(journal="nature_2col")`. Comme chaque argument est typé dans
+les profils `nano` et `small`, même un modèle 4B produit une figure prête
+pour publication en un seul tour ciblé.
+
+![Contours à énergie constante avec zone de Brillouin (paliers Nano et Small)](images/agent_isoenergy_example.png)
+
+**Exemple B — Surface de Fermi mixte et dichroïsme en polarisation (palier Small / Helium).**
+Associer un contour de surface de Fermi sur deux rangées (`E = E_F`, avec une
+ligne rouge pleine repérant la coupe hors Γ) à six panneaux de dispersion
+(`LH`, `LV`, `LD`, `CR`, `CL`, `CD` — palette divergente `RdBu_r` aux niveaux
+symétriques sur `LD`/`CD` et barres `Low/High` compactes sous les panneaux)
+enchaîne `op_batch_process_cuts`, `op_cut_arithmetic`, `op_figure_from`,
+`op_figure_add_panel(..., span=[2, 1], position=0)`, `op_figure_arrange`,
+`op_panel_set(index=[...], panel_title=[...])` et `op_panel_annotate`.
+Notez que les panneaux `(b)` et `(e)` conservent automatiquement leurs
+étiquettes `E − E_F (eV)` à côté de l'axe `k_y (Å⁻¹)` du panneau `(a)`. Les
+modèles **Small (7B–14B / Helium)** construisent cette figure proprement en
+un tour dédié ; avec un modèle **Nano (4B)**, séparez le traitement des coupes
+(tour 1) de l'assemblage et du style de la figure (tour 2).
+
+![Figure mixte surface de Fermi et dichroïsme en polarisation (palier Small)](images/agent_dichroism_example.png)
+
+**Exemple C — Ajustement quantitatif de pics MDC et dépendance en température (frontière Small → Frontier).**
+À gauche : coupe ARPES à 15 K avec ligne rouge pointillée à `E − E_F = −0.10 eV`.
+À droite : séparation `Δk(T)` issue d'ajustements lorentziens à deux pics avec
+barres d'erreur à 15 K, 50 K, 80 K et 120 K via `op_batch_process_cuts` →
+`op_fit_peaks` → `op_figure_add_panel(name="")` → `op_panel_annotate(overlays=...)`.
+Grâce à `edge_labels_only` sensible aux noms d'axes, le panneau `(b)` garde
+ses graduations et son titre `Δk (Å⁻¹)` à côté de l'axe `E − E_F (eV)` du
+panneau `(a)`. Les modèles **Small** exécutent ce flux avec précision dès que
+vous donnez la fenêtre en énergie de la MDC et les positions initiales des
+pics ; les modèles **Frontier** franchissent l'étape suivante : choix des
+formes de pics et fonds sur spectres bruités, ajustement de paramètres d'ordre
+ou de self-énergie, et rédaction de l'analyse physique.
+
+![Coupe ARPES avec repère MDC et séparation des pics en fonction de la température (frontière Small vers Frontier)](images/agent_temp_mdc_example.png)
+
+## 7.9 Limites et bonnes pratiques
 
 - **Vérifiez la physique.** Un agent peut choisir un front de Fermi, une
   position de Γ ou un potentiel interne plausibles mais faux. Cochez *Ask me
   before choosing a physical parameter* et regardez chaque image
   d'ajustement.
+- **Adaptez la demande au palier du modèle.** Pour les modèles 3B–14B ou
+  locaux, choisissez toujours **MCP** (`small` ou `nano`) plutôt que le
+  dossier de commandes, et demandez une figure ou un groupe de traitement par
+  message.
 - **Gardez la trace.** Les fichiers de commandes de `<résultats>/_agent/` et
   l'historique des lignes montrent ce qui a été fait ; conservez-les avec les
-  résultats.
+  résultats (et utilisez *Save the steps as a script...* avant de fermer après
+  une session MCP).
 - **Usage.** L'agent ne voit pas sa propre consommation de jetons ; si vous
   voulez des chiffres dans le journal d'usage, donnez-les-lui.
 - **Confidentialité.** Seul ce que lit l'agent quitte votre ordinateur

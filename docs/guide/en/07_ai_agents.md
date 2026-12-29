@@ -40,11 +40,14 @@ As with any analysis, check what an agent produced before you use it.
             │  (or MCP tool results)           └──────────────────────────┘
 ```
 
-- **The operations `L`.** About fifty documented operations on the named
+- **The operations `L`.** Over sixty documented operations on the named
   rows of the main list (`arpes_viewer/ui/common/live.py`): `L.rows()`,
   `L.add_files(...)`, `L.fermi_edge_search(...)`, `L.fermi_edge(...)`,
-  `L.map_to_k(...)`, `L.kz_to_k(...)`, `L.bz_overlay(...)`,
-  `L.cut_arithmetic(...)`, `L.slice_series(...)`, `L.figure_render(...)` …
+  `L.batch_process_cuts(...)`, `L.map_to_k(...)`, `L.kz_to_k(...)`,
+  `L.bz_overlay(...)`, `L.cut_arithmetic(...)`, `L.extract_cut(...)`,
+  `L.fit_peaks(...)`, `L.slice_series(...)`, `L.figure_from(...)`,
+  `L.figure_add_panel(...)`, `L.figure_style(journal=...)`,
+  `L.panel_set(...)`, `L.panel_annotate(...)`, `L.figure_render(...)` …
   Each one adds new rows rather than changing old ones, never overwrites a
   file, and never waits for a click. A row can be named by its name, its
   number in `L.rows()` or the path of its file.
@@ -52,21 +55,35 @@ As with any analysis, check what an agent produced before you use it.
   installed program) lists every operation, the tool-panel buttons, the MCP
   tools and the computations in `tools/`, with their parameters. It is
   generated from the program, so it is always current; the agent reads it
-  instead of the source. `L.help()` prints the same list.
+  instead of the source. `L.help()` prints the same list, and
+  `L.help("quick")` (or `viewer_api_help("quick")`) returns a compact ~3 KB
+  ARPES workflow cheat sheet designed for smaller models.
 - **Three routes** to the same operations:
-  1. **Command folder** (recommended): the agent writes one small Python
-     file per step into `<results>/_agent/viewer_cmd/`; the program runs it
-     and writes what it printed to `<results>/_agent/out/`. Any AI app that
-     can read and write files works, and every step is kept as a file.
-  2. **MCP**: the AI app calls the program through its MCP server
+  1. **Command folder** (zero setup, best for frontier models): the agent
+     writes one small Python file per step into `<results>/_agent/viewer_cmd/`;
+     the program runs it and writes what it printed to `<results>/_agent/out/`.
+     Any AI app that can read and write files works, and every step is kept as
+     a file.
+  2. **MCP** (recommended for all models, and essential for smaller/local
+     models): the AI app calls the program through its MCP server
      (`arpes-viewer-mcp`); with the program started with the agent bridge,
      every operation is also an MCP tool of its own, `op_<name>`
-     (`op_fermi_edge`, `op_kz_align_fermi`, `op_map_to_k` …), its arguments
+     (`op_fermi_edge`, `op_batch_process_cuts`, `op_map_to_k`,
+     `op_slice_series`, `op_panel_set`, `op_panel_annotate` …), its arguments
      typed and described from the operation itself, so a model calls it in
-     one step; `viewer_api` calls any of them by name. Smaller local models
-     find the right tool far more reliably this way. For an app that limits
-     how many tools a server may have, `ARPES_VIEWER_MCP_TOOLS=compact`
-     leaves the `op_*` tools out.
+     one step without writing Python; `viewer_api` calls any operation by
+     name. Four tool profiles (`ARPES_VIEWER_MCP_TOOLS` or `--tools`) match
+     different model sizes and context budgets:
+     - `full` (default): all headless, `viewer_*` and `op_*` tools;
+     - `small` (`--tools small`): ~44 curated live-viewer tools (no duplicate
+       headless tools) for 7B–14B / Helium-class models;
+     - `nano` (`--tools nano`): ~26 core tools with 1-sentence descriptions
+       (<25% of the full schema size) for 3B–4B models with 8k–16k context;
+     - `compact` (`--tools compact`): headless + `viewer_*` only (no `op_*`).
+     Use `--mode live` or `--mode headless` (`ARPES_VIEWER_MCP_MODE`) to
+     expose only live-window or only headless tools. When an agent passes
+     wrong arguments, the server replies with the required parameters and a
+     minimal JSON example so smaller models can self-correct on the next turn.
   3. **Scripts without a screen**: the computations in `arpes_viewer/tools/`
      and the headless workspace, for a script to keep.
 - **Windows.** A window an operation opens only to drive it (a conversion
@@ -96,10 +113,16 @@ Press **AI assistant...** at the top of the tool panel.
      the agent writes `agent_steps.py` in the results folder;
    - *Keep the list tidy*: offer to remove intermediate rows at the end.
 
-   Then write your request in your own words: which data, which steps,
-   which figures.
-3. **Your AI app.** *Works in folders* (recommended; nothing to set up) or
-   *Uses MCP tools* (the prompt says how to connect the app once).
+   Click one of the four **Quick ARPES templates** (*Iso-energy + BZ*,
+   *Dichroism (LD/CD)*, *Temp series + MDC fit*, *kz Dispersion*) to fill a
+   ready-to-edit request, or write your request in your own words: which data,
+   which steps, which figures.
+3. **Your AI app.** Choose *Works in folders (frontier models)* (zero setup)
+   or *Uses MCP tools (best for small/local models)* and pick the **MCP model
+   tier** (*Frontier / full*, *Small 7B–14B / small*, or *Nano 3B–4B / nano*).
+   Selecting `small` or `nano` automatically adds `ARPES_VIEWER_MCP_TOOLS`
+   (and `--tools`) to the generated MCP configuration and switches to a
+   shorter, small-model-friendly prompt (see [§7.8](#78-model-tiers-and-capability-boundaries)).
 4. Press **Copy the prompt and start**. The program starts listening and the
    prompt is on the clipboard. **Show the prompt** shows it: the folders,
    where `API.md` is, how to send steps, and the working rules
@@ -112,7 +135,10 @@ Press **AI assistant...** at the top of the tool panel.
 ![The AI assistant window while the agent works](../../images/assistant_running.png)
 
 - **The list of steps** (right): each step the agent ran, with its time and
-  ✓, or ✗ in red if it failed. Click a step to see what it printed.
+  ✓, or ✗ in red if it failed. Click a step to see what it printed — and
+  whenever a step wrote a PNG figure or Fermi-fit check picture, a scaled
+  **thumbnail preview** opens right beside the log so you can inspect it
+  without leaving the window.
 - **The status light** on the **AI assistant** button, also with the window
   closed: grey not running, green running, yellow paused, red a failed step
   or commands no longer being run. Closing the window does not stop the
@@ -137,14 +163,15 @@ Press **AI assistant...** at the top of the tool panel.
 ## 7.5 Other ways to start
 
 - **Claude Code or another MCP app.** In the AI assistant choose *Uses MCP
-  tools*: the program turns its agent bridge on and the prompt holds the
-  command to add the server, for Claude Code
-  `claude mcp add arpes-viewer -- python -m arpes_viewer.agent`. If your app
-  loads tool definitions on demand, have it load all the arpes-viewer tools
-  at once.
+  tools* and pick your model tier: the program turns its agent bridge on and
+  the prompt holds the command to add the server, for Claude Code
+  `claude mcp add arpes-viewer -- python -m arpes_viewer.agent` (adding
+  `--tools small` or `--tools nano` for smaller models). If your app loads
+  tool definitions on demand, have it load all the arpes-viewer tools at once.
 - **By hand.** Start the program with the bridge on
   (`arpes-viewer --agent-bridge`), add `arpes-viewer-mcp` to the app's MCP
-  servers, and point the agent to `API.md`.
+  servers (optionally with `args: ["--tools", "small"]` or `env: {"ARPES_VIEWER_MCP_TOOLS": "nano"}`),
+  and point the agent to `API.md` (or `viewer_api_help("quick")`).
 - **The command folder without the panel.** `agentic/launch_viewer.py`
   starts the program listening on a folder of your choice;
   `agentic/README.md` is the step-by-step guide, with requests to copy in
@@ -170,14 +197,19 @@ to the client's MCP servers, e.g. in a `claude_desktop_config.json`,
 ```json
 {
   "mcpServers": {
-    "arpes-viewer": {"command": "arpes-viewer-mcp"}
+    "arpes-viewer": {
+      "command": "arpes-viewer-mcp",
+      "args": ["--tools", "small"]
+    }
   }
 }
 ```
 
-(With a checkout instead of `pip install`: `"command": "python", "args":
-["-m", "arpes_viewer.agent"], "cwd": "<the ARPES-viewer folder>"`.) The
-server speaks MCP over stdin/stdout and needs nothing beyond the program's
+(Omit `"args"` for the default `full` profile; pass `"--tools", "nano"` for
+3B–4B local models, or `"--mode", "headless"` if you do not run the GUI.
+With a checkout instead of `pip install`: `"command": "python", "args":
+["-m", "arpes_viewer.agent", "--tools", "small"], "cwd": "<the ARPES-viewer folder>"`.)
+The server speaks MCP over stdin/stdout and needs nothing beyond the program's
 own requirements.
 
 **Headless tools** — no window needed; they use the program's own readers
@@ -213,8 +245,9 @@ tool-panel button for the selection — `fermi`, `kcut`, `kmap`, `bz3d`,
 `figure`, `notch3d`, `combine`…), `viewer_windows`, `viewer_screenshot`
 (a picture of any of its windows, so the agent can check what it did),
 `viewer_api_help` and `viewer_api` (the documented operations above: list
-them, call one), the `op_<name>` tools (each operation as a tool of its
-own), `viewer_figure` and `viewer_render_figure` (a figure window in numbers —
+them, call one, or pass `"quick"` for the compact cheat sheet), the
+`op_<name>` tools (each operation as a typed tool of its own),
+`viewer_figure` and `viewer_render_figure` (a figure window in numbers —
 page, frames, titles, levels, text sizes — and written as the PNG it will
 print as), `viewer_close_window` and `viewer_python` (Python run inside the program,
 with `A` = the program's main module — for setting a dialog's fields and
@@ -242,11 +275,11 @@ repeats them. You can add your own, or override one, in your request.
 | After adding the data, compare the rows with the folder and report what was left out, not recognised or warned about | single spectra in a map's folder, and files no reader takes, must not pass unnoticed |
 | Say which part of a row name comes from the file name and which from recorded metadata; mark guesses | names are what everyone reads afterwards |
 | Name a processed row after its source plus one tag in square brackets per step, from the table of `L.naming()` (`Map80eV [norm] [E-E_F] [k]`), also for names of its own | the list sorts by what was done ([§1.5](#15-data-kinds)) |
-| Look for an operation (`L.help()`, `L.tools()`, `L.functions()`) before computing anything; never edit the program's internal tables; if an operation is missing, say which and ask | results stay reproducible, with their history |
-| Fermi level: fit raw data, per row, on that row's own axis (`L.fermi_edge_search`), draw each fit; rows of the same photon and pass energy must agree; when the data cannot decide, ask once | the steepest drop is not always the edge; one window does not fit every axis |
-| Chain steps in one call (`L.map_to_k(row, ef=…, normalise_axes=(1, 2))`) so only final rows are listed; remove rows only when you agree | a list you can still read |
-| Try figures in `check/`, publish one version per figure in `figures/FigureN/`, move superseded versions aside | one final file per figure |
-| Signed quantities (dichroism, differences) get a diverging colour map with symmetric levels | a sign must be readable |
+| Look for an operation (`L.help()`, `L.help("quick")`, `L.tools()`, `L.functions()`) before computing anything; never edit the program's internal tables; if an operation is missing, say which and ask | results stay reproducible, with their history |
+| Fermi level: fit raw data, per row, on that row's own axis (`L.fermi_edge_search`, or `L.batch_process_cuts` for a cut series), draw each fit; rows of the same photon and pass energy must agree; when the data cannot decide, ask once | the steepest drop is not always the edge; one window does not fit every axis |
+| Chain steps in one call (`L.map_to_k(row, ef=…, normalise_axes=(1, 2))`, `L.batch_process_cuts(...)`) so only final rows are listed; remove rows only when you agree | a list you can still read |
+| Try figures in `check/`, publish one version per figure in `figures/FigureN/`, move superseded versions aside; use journal presets (`figure_style(journal="nature_2col")`) | one final file per figure, consistent publication sizing |
+| Signed quantities (dichroism, differences) get a diverging colour map (`RdBu_r` with `flip=False`, or `redwhiteblue` with `flip=True` for red = positive) with symmetric levels; intensity panels use `blue` with `flip=True` for a white background | sign and contrast remain immediately readable |
 | Small outputs: `L.rows(compact=True)`, `L.profile(..., summary=True)`, arrays to files | fewer tokens, less sent to the provider |
 | Never delete or overwrite; ask before each physical parameter (if ticked) | your data and your decisions stay yours |
 
@@ -333,13 +366,75 @@ writes the report and, if you agree, removes intermediate rows; the results
 folder holds the figures, the fit pictures and every command file, which
 together record exactly what was done.
 
-## 7.8 Limitations and good practice
+## 7.8 Model tiers and capability boundaries
+
+Not every AI model handles ARPES workflows the same way. Small local models
+(3B–4B) and compact fast models (7B–14B / Helium class) have shorter context
+windows and weaker multi-file Python generation than frontier models, yet
+they perform reliably on routine ARPES processing and publication figures
+when connected through the **MCP** route with a matching tool profile.
+
+| Tier (examples) | Recommended route & profile | Reliably handles | Capability boundary (where to split or step up) |
+|---|---|---|---|
+| **Nano** (3B–4B, 8k–16k context — Qwen-4B, Phi-4-mini, Gemma-4B) | **MCP** (`--tools nano`, ~26 compact tools) + `viewer_api_help("quick")` | Loading files, `batch_process_cuts`, `map_to_k`, `bz_overlay`, uniform multi-panel figures (`slice_series` + `figure_style(journal=...)`), PNG/PDF export | **Never use Folders mode** (freehand Python scripts frequently break). Keep to **one processing step or one uniform figure per turn**. Do not expect multi-figure orchestration, custom math, or ambiguous Fermi-edge judgement. |
+| **Small / Local** (7B–14B or fast cloud — Helium, Qwen-7B/14B, Llama-8B) | **MCP** (`--tools small`, ~44 live tools) | Everything in Nano + **mixed-layout publication figures** (`figure_add_panel`, `span=(2,1)`, cut markers), **linear & circular dichroism** (`cut_arithmetic`, diverging `RdBu_r`), and **quantitative single-MDC/EDC peak fitting** (`fit_peaks`) + error-bar XY panels (`panel_annotate`) | Keep complex multi-figure tasks to **one figure per turn** (packing 8+ layout rules into a single turn causes skipped panel styles). Provide explicit peak seeds and Γ/lattice numbers; verify any non-trivial Fermi edge manually. |
+| **Frontier** (Claude Opus/Sonnet, GPT-5, Gemini Pro) | **Folders** (zero setup) or **MCP** (`--tools full`) | Full multi-figure beamtime pipelines, ambiguous pass-energy-20 Fermi edges, `kz` photon-energy calibration (`kz_align_fermi`, `kz_to_k`), multi-band dispersion tracking (`line_fit`), DFT / Wannier comparisons, and Markdown/PDF/PPTX reports | Still requires physicist sign-off on physical parameters (`E_F`, `Γ`, `V_0`, sample alignment) and scientific interpretation. |
+
+### Illustrated examples by tier
+
+**Example A — Constant-energy contours with Brillouin zone (Nano & Small tier).**
+A 4×2 iso-energy contour figure (`E_F` down to `−0.7 eV`, white-background
+`blue` reversed colormap, black dashed hexagonal BZ, Nature double-column
+width, non-overflowing below colorbar) requires only five structured MCP
+calls: `op_fermi_edge_search` → `op_fermi_edge` → `op_map_to_k` →
+`op_bz_overlay` → `op_slice_series` + `op_figure_style(journal="nature_2col")`.
+Because every argument is explicitly typed in the `nano` and `small` schemas,
+even a 4B-class model produces publication-ready output in one focused turn.
+
+![Constant-energy contours with Brillouin zone (Nano and Small tier)](../../images/agent_isoenergy_example.png)
+
+**Example B — Mixed Fermi surface and polarisation dichroism (Small / Helium tier).**
+Combining a 2-row-spanning Fermi-surface contour (`E = E_F`, with a solid red
+line marking the off-Γ cut position) alongside six dispersion panels (`LH`,
+`LV`, `LD`, `CR`, `CL`, `CD` — diverging `RdBu_r` with symmetric levels on
+`LD`/`CD`, and compact `Low/High` below colorbars) calls
+`op_batch_process_cuts`, `op_cut_arithmetic`, `op_figure_from`,
+`op_figure_add_panel(..., span=[2, 1], position=0)`, `op_figure_arrange`,
+`op_panel_set(index=[...], panel_title=[...])`, and `op_panel_annotate`.
+Notice that panels `(b)` and `(e)` automatically keep their `E − E_F (eV)`
+y-axis labels next to panel `(a)`'s `k_y (Å⁻¹)` axis. **Small (7B–14B /
+Helium)** models complete this cleanly in one dedicated figure turn; on a
+**Nano (4B)** model, split it into two turns (turn 1: process cuts and
+dichroism; turn 2: assemble and style the figure).
+
+![Mixed Fermi surface and polarisation dichroism figure (Small tier)](../../images/agent_dichroism_example.png)
+
+**Example C — Quantitative MDC peak fitting and temperature trend (Small → Frontier boundary).**
+Left: 15 K ARPES dispersion cut with a dashed red line at `E − E_F = −0.10 eV`.
+Right: two-peak Lorentzian MDC splitting `Δk(T)` with error bars measured
+across 15 K, 50 K, 80 K, and 120 K via `op_batch_process_cuts` →
+`op_fit_peaks` → `op_figure_add_panel(name="")` → `op_panel_annotate(overlays=...)`.
+Because `edge_labels_only` is axis-label-aware, panel `(b)` preserves its
+`Δk (Å⁻¹)` y-axis ticks and title beside panel `(a)`'s `E − E_F (eV)` axis.
+**Small** models execute this pipeline accurately once you specify the MDC
+energy window and initial peak positions; **Frontier** models cross the next
+boundary — choosing peak shapes/backgrounds from noisy spectra, fitting
+temperature-dependent order parameters or self-energies, and drafting the
+physical discussion.
+
+![ARPES cut with MDC marker and temperature-dependent peak splitting (Small to Frontier boundary)](../../images/agent_temp_mdc_example.png)
+
+## 7.9 Limitations and good practice
 
 - **Check the physics.** An agent can choose a plausible but wrong Fermi
   edge, Γ position or inner potential. Tick *Ask me before choosing a
   physical parameter*, and look at each fit picture.
+- **Match the prompt to the model tier.** For 3B–14B / local models, always
+  pick **MCP** (`small` or `nano`) instead of Folders, and ask for one figure
+  or one processing group per message.
 - **Keep the record.** The command files in `<results>/_agent/` and the rows'
-  histories show what was done; keep them with the results.
+  histories show what was done; keep them with the results (and use *Save the
+  steps as a script...* before closing after an MCP session).
 - **Usage.** The agent cannot see its own token use; if you want a usage
   log with numbers, give them to it.
 - **Privacy.** Only what the agent reads leaves your computer
