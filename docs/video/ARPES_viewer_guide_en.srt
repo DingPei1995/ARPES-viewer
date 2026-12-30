@@ -1,0 +1,47 @@
+1
+00:00:00,000 --> 00:00:08,842
+Alex: Hundreds of ARPES cuts, Fermi maps, and hv scans — how do I turn them into a paper figure?!
+
+2
+00:00:08,942 --> 00:00:22,992
+Dr. Soleil: Easy! Install ARPES viewer (pip install arpes-viewer) — one tool from raw data to paper figures.
+
+3
+00:00:23,092 --> 00:00:38,270
+1. Load data from SOLEIL, Diamond, MAX IV, ALS, ALBA, BESSY & more — browse all scans in the main panel.
+
+4
+00:00:38,370 --> 00:00:51,508
+2. Interactive viewers: cuts, Fermi maps, kz & spin scans with linked cursors.
+
+5
+00:00:51,608 --> 00:01:04,050
+Inspect nano-ARPES SPEM maps point-by-point, or slice Arbitrary Cuts along any direction!
+
+6
+00:01:04,150 --> 00:01:16,184
+3. Basic tab: remove detector grid first, fit Fermi edge, and subtract background.
+
+7
+00:01:16,284 --> 00:01:28,150
+Convert cuts, maps & hv scans to kx, ky, kz and overlay the Brillouin zone!
+
+8
+00:01:28,250 --> 00:01:39,852
+4. Advanced tab: curvature, 2nd derivatives, MDC/EDC fitting & self-energy extraction.
+
+9
+00:01:39,952 --> 00:01:50,714
+Compute dichroism with Cut arithmetic, or explore 3D Fermi surfaces in Volume View!
+
+10
+00:01:50,814 --> 00:02:06,400
+5. Figure tab: compare with DFT/Wannier bands and lay out manuscript figures (PNG/PDF/SVG).
+
+11
+00:02:06,500 --> 00:02:16,398
+Bonus: Built-in AI assistant (with live Pause control) + automatic crash recovery & autosave!
+
+12
+00:02:16,498 --> 00:02:25,334
+5 Steps: 1) Load data  2) Inspect viewers  3) Clean & k-space  4) Fit & 3D  5) DFT & Figure Composer!

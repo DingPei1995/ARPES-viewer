@@ -1,0 +1,47 @@
+1
+00:00:00,000 --> 00:00:09,442
+Alex : Des centaines de fichiers ARPES — comment transformer ces données en figure publiable ?!
+
+2
+00:00:09,542 --> 00:00:23,496
+Dr Soleil : Installe ARPES viewer (pip install arpes-viewer) — des données brutes jusqu'aux figures.
+
+3
+00:00:23,596 --> 00:00:37,094
+1. Charge tes données (SOLEIL, Diamond, MAX IV, ALS, ALBA, BESSY...) et le journal d'expérience.
+
+4
+00:00:37,194 --> 00:00:47,668
+2. Visionneuses interactives : coupes, cartes de Fermi, kz et spin avec curseurs liés.
+
+5
+00:00:47,768 --> 00:00:57,522
+Explore tes cartes nano-ARPES SPEM ou trace des coupes arbitraires selon n'importe quel axe !
+
+6
+00:00:57,622 --> 00:01:07,280
+3. Onglet Basic : dégrillage détecteur d'abord, ajustement du niveau de Fermi et fond continu.
+
+7
+00:01:07,380 --> 00:01:18,670
+Convertis coupes, cartes et scans hv en kx, ky, kz et superpose la zone de Brillouin !
+
+8
+00:01:18,770 --> 00:01:31,236
+4. Onglet Advanced : courbure 2D, dérivées, ajustements MDC/EDC et self-énergie.
+
+9
+00:01:31,336 --> 00:01:41,330
+Calcule le dichroïsme ou explore tes surfaces de Fermi 3D dans la vue volumique !
+
+10
+00:01:41,430 --> 00:01:54,592
+5. Onglet Figure : compare aux bandes DFT/Wannier et exporte tes figures (PNG/PDF/SVG).
+
+11
+00:01:54,692 --> 00:02:03,318
+Bonus : Assistant IA intégré (avec bouton Pause) + sauvegarde automatique anti-crash !
+
+12
+00:02:03,418 --> 00:02:12,950
+5 étapes : 1) Charger  2) Explorer  3) Nettoyer & espace k  4) Fitter & 3D  5) DFT & Compositeur !

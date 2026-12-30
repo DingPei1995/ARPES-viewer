@@ -5,6 +5,8 @@
 [![User Guide](https://img.shields.io/badge/📖_User_Guide-English-blue?style=flat-square)](https://github.com/DingPei1995/ARPES-viewer/blob/main/docs/USER_GUIDE_en.md)
 [![Local Agent Settings](https://img.shields.io/badge/🤖_Local_Agent_Settings-blue?style=flat-square)](https://github.com/DingPei1995/ARPES-viewer/blob/main/docs/AGENTIC_WORKFLOW_en.md)
 
+**Video Guide (1080p animated tour):** [English MP4](docs/video/ARPES_viewer_guide_en.mp4) ([.srt](docs/video/ARPES_viewer_guide_en.srt)) · [Français MP4](docs/video/ARPES_viewer_guide_fr.mp4) ([.srt](docs/video/ARPES_viewer_guide_fr.srt))
+
 **Version 1.5.1** (last modified 30 December 2026) -- what changed is in
 [CHANGELOG.md](CHANGELOG.md). For non-commercial use only; see the
 [terms of use](#terms-of-use-citation-and-licence).
