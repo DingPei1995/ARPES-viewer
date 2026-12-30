@@ -1,0 +1,42 @@
+{
+  "beamline": "SOLEIL ANTARES",
+  "analyzer": "MBS A-1 hemispherical analyzer (electrostatic octupole deflector, 15 deg physical acceptance cone)",
+  "metadata_keys_in_nexus": {
+    "lens_mode": "MBS.lens_mode",
+    "pass_energy": "MBS.passenergy",
+    "acquisition_mode": "MBS.Acqui_mode",
+    "center_ke_eV": "MBS.center_ke",
+    "photon_energy_eV": "PhotonEnergy",
+    "focus_sn_mm": "motors.focus (sample-mt_sn)"
+  },
+  "modes": {
+    "L4Ang0d8": {
+      "kind": "angle",
+      "observed_nexus_slit_span_deg": [-18.6153, 17.5736],
+      "calibration_status": "calibrated_v1",
+      "validated_R_range": [0.40, 1.50],
+      "applies_to_pass_energies": ["PE10", "PE20", "PE50", "PE100", "PE200"],
+      "notes": "Wide-angle mode commonly used for FS maps. Exhibits strong non-magnetic angular compression in acceleration regime (R = Ek/Ep < 1), verified on 2H-WSe2 (PE100, 50-150 eV) and 30-deg twisted graphene (PE200, 95 eV)."
+    },
+    "L4MAng0d7": {
+      "kind": "angle",
+      "calibration_status": "uncalibrated_pending_benchmark",
+      "notes": "Alternative wide-angle mode; requires experimental crystal benchmark before enabling automatic Ek/Ep preset."
+    },
+    "L4Ang1d6": {
+      "kind": "angle",
+      "calibration_status": "uncalibrated_pending_benchmark",
+      "notes": "Medium-angle mode; manual scale override available in UI until benchmarked."
+    },
+    "L4Ang3d9": {
+      "kind": "angle",
+      "calibration_status": "uncalibrated_pending_benchmark",
+      "notes": "High-angular-magnification mode; manual scale override available in UI until benchmarked."
+    },
+    "L4MSpat5": {
+      "kind": "spatial",
+      "calibration_status": "not_applicable",
+      "notes": "Spatial imaging mode (slit axis is sample position in mm, scan.no_angle_axis=True). Angular scale correction must be blocked."
+    }
+  }
+}
