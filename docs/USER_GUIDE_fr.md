@@ -2,7 +2,7 @@
 
 *[English version](USER_GUIDE_en.md) · [中文版](USER_GUIDE_zh.md)*
 
-*Dernière mise à jour : 17 décembre 2026 — pour ARPES viewer v1.5.0*
+*Dernière mise à jour : 30 décembre 2026 — pour ARPES viewer v1.5.1*
 
 La version et sa date figurent dans la barre de titre de la fenêtre principale
 et sur sa dernière ligne. Rapports de bogues, questions et dernière version :
@@ -316,7 +316,10 @@ traitement (`arpes_viewer/tools/runtime/naming.py`) :
 |---|---|---|
 | `[combined …]` | Combine…, somme de balayages répétés | jeux joints, empilés ou sommés |
 | `[degrid] / [grid]` | Remove detector grid… | grille du détecteur retirée / la grille elle-même |
-| `[det]` | Correction du détecteur | trapèze et régions corrigés |
+| `[badpx]` | Correction du détecteur (zones) | pixels morts ou chauds corrigés |
+| `[keystone]` | Correction du détecteur (trapèze) | image trapézoïdale redressée en rectangle |
+| `[angle]` | Correction du détecteur (échelle angulaire) | calibration d'échelle angulaire de l'analyseur |
+| `[det]` | Correction du détecteur | corrections combinées ou anciennes |
 | `[crop]` | Truncate…, `L.crop` | réduit à une plage de ses axes |
 | `[bin]` | Compress…, `L.bin` | points sommés par blocs |
 | `[despike]` | Smooth… (pics) | pics retirés |
@@ -1220,16 +1223,30 @@ que la photoémission se déplace. **Find and remove the grid** :
 
 ## 4.5 Corrections du détecteur
 
-Sur une coupe, une carte ou une carte kz telle que mesurée :
+Effectuez d'abord **Remove detector grid** sur les données brutes si
+nécessaire ; sélectionnez ensuite la coupe, la carte ou la carte kz et ouvrez
+Panneau → Basic → **Detector corrections...**. À l'ouverture, choisissez
+laquelle des trois corrections indépendantes appliquer (chacune ajoute son
+propre marqueur) :
 
-1. **Trapèze** -- cochez *Correct a trapezoidal image* et placez les quatre
-   coins jaunes sur ceux de la zone éclairée ; l'image de droite la montre
-   rendue rectangulaire, le nombre de coups de chaque ligne conservé.
-2. **Zones défectueuses** -- **Add a region** et déplacez-la sur un point
-   mort ou chaud, ou **Find bad pixels** ; remplissage *smooth* (pour un
-   point) ou *linear along* un axe (pour une bande).
-3. **Appliquer** -- **Apply to list**. Faites ensuite la suppression de la
-   grille, le niveau de Fermi et la conversion en k sur le résultat.
+- **Calibration d'échelle angulaire (`[angle]`)** -- corrige la compression
+  d'échelle angulaire de l'analyseur directement sur les axes angulaires, sans
+  rééchantillonner les intensités. Pour SOLEIL ANTARES MBS A-1 en mode grand
+  angle **`L4Ang0d8`**, les métadonnées `MBS.*` calculent automatiquement
+  $S_{\text{slit}}(R)$ et $S_{\text{defl}}(R)$ ($R = E_k / E_p$, validé sur
+  $R \in [0.40, 1.50]$ pour toutes les énergies de passage). Les modes non
+  étalonnés (`L4MAng0d7`, `L4Ang1d6`, `L4Ang3d9`) acceptent une saisie
+  manuelle ; les modes spatiaux (`L4MSpat5`) et les données déjà étalonnées
+  sont automatiquement bloqués.
+- **Correction du trapèze (`[keystone]`)** -- placez les quatre coins jaunes
+  sur la zone éclairée ; l'image de droite la montre rendue rectangulaire,
+  le nombre de coups de chaque ligne conservé.
+- **Zones défectueuses (`[badpx]`)** -- **Add a region** et déplacez-la sur un
+  point mort ou chaud, ou **Find bad pixels** ; remplissage *smooth* (pour un
+  point) ou *linear along* un axe (pour une bande).
+
+Cliquez sur **Apply to list**, puis faites le niveau de Fermi, la correction
+de surface de Fermi et la conversion en k sur le résultat.
 
 ## 4.6 Soustraction du fond
 

@@ -189,7 +189,10 @@ traitement (`arpes_viewer/tools/runtime/naming.py`) :
 |---|---|---|
 | `[combined …]` | Combine…, somme de balayages répétés | jeux joints, empilés ou sommés |
 | `[degrid] / [grid]` | Remove detector grid… | grille du détecteur retirée / la grille elle-même |
-| `[det]` | Correction du détecteur | trapèze et régions corrigés |
+| `[badpx]` | Correction du détecteur (zones) | pixels morts ou chauds corrigés |
+| `[keystone]` | Correction du détecteur (trapèze) | image trapézoïdale redressée en rectangle |
+| `[angle]` | Correction du détecteur (échelle angulaire) | calibration d'échelle angulaire de l'analyseur |
+| `[det]` | Correction du détecteur | corrections combinées ou anciennes |
 | `[crop]` | Truncate…, `L.crop` | réduit à une plage de ses axes |
 | `[bin]` | Compress…, `L.bin` | points sommés par blocs |
 | `[despike]` | Smooth… (pics) | pics retirés |

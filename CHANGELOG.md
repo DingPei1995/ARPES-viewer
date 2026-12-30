@@ -12,6 +12,41 @@ file is the record of how it got that way.
 
 ---
 
+## 1.5.1 — 2026-12-30
+
+Added SOLEIL ANTARES MBS A-1 angular scale calibration, separated the three
+detector corrections into independent modes with distinct dataset tags, and
+enforced de-grid-first processing order (addresses issue #23).
+
+- **SOLEIL ANTARES MBS A-1 angular scale calibration (`ANTARES_MBS_L4Ang0d8_v1`):**
+  - Added Qt-free `arpes_viewer.tools.processing.antares_angle_calib` (re-exported
+    from `tools.processing.detector`) implementing the universal $R = E_k / E_p$
+    angular compression model for wide-angle `L4Ang0d8` across all pass energies
+    (anchored to 2H-WSe₂ PE100 and 30° twisted graphene PE200 benchmarks for
+    $R \in [0.40, 1.50]$), plus manual `(S_slit, S_defl)` overrides for
+    unbenchmarked modes (`L4MAng0d7`, `L4Ang1d6`, `L4Ang3d9`).
+  - Automatic metadata detection from `MBS.*` keys (`MBS.lens_mode`,
+    `MBS.passenergy`, `MBS.Acqui_mode`, `MBS.center_ke`), spatial-mode rejection
+    (`scan.no_angle_axis`), `cut`/`map`/`kz_map` & `axis0.role` axis-role guards,
+    double-correction guard (`det.angle_scale.applied`), zero-copy axis rescaling,
+    and canonical `det.angle_scale.*` provenance.
+- **Independent detector-correction modes & tags:**
+  - `DetectorDialog` (`Tools -> Basic -> Detector corrections...`) now asks on
+    opening which of the three independent corrections to run — **Angular scale
+    calibration** (`[angle]`), **Keystone correction** (`[keystone]`), or
+    **Bad regions** (`[badpx]`) — instead of stepping through a single combined
+    pipeline.
+  - Added `[angle]`, `[keystone]`, and `[badpx]` to `tools.runtime.naming`
+    (keeping `[det]` for combined or legacy datasets).
+  - Updated `L.detector_correction` (and MCP `op_detector_correction`) with the
+    optional `angle_scale` parameter (`"auto"`, `(s_slit, s_defl)`, float, or
+    dict) and automatic mode-specific tagging.
+- **De-grid-first processing order:**
+  - `degrid.not_pixel_locked` now rejects datasets that have already undergone
+    detector corrections (`detcorr.*`, `det.angle_scale.*`, or `detector` step),
+    so detector grid removal always runs first on the raw data before angular
+    scale calibration, keystone, or bad-region patching.
+
 ## 1.5.0 — 2026-12-17
 
 A comprehensive physics, numerical-accuracy, concurrency, and performance pass

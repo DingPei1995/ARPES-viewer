@@ -204,16 +204,30 @@ que la photoémission se déplace. **Find and remove the grid** :
 
 ## 4.5 Corrections du détecteur
 
-Sur une coupe, une carte ou une carte kz telle que mesurée :
+Effectuez d'abord **Remove detector grid** sur les données brutes si
+nécessaire ; sélectionnez ensuite la coupe, la carte ou la carte kz et ouvrez
+Panneau → Basic → **Detector corrections...**. À l'ouverture, choisissez
+laquelle des trois corrections indépendantes appliquer (chacune ajoute son
+propre marqueur) :
 
-1. **Trapèze** -- cochez *Correct a trapezoidal image* et placez les quatre
-   coins jaunes sur ceux de la zone éclairée ; l'image de droite la montre
-   rendue rectangulaire, le nombre de coups de chaque ligne conservé.
-2. **Zones défectueuses** -- **Add a region** et déplacez-la sur un point
-   mort ou chaud, ou **Find bad pixels** ; remplissage *smooth* (pour un
-   point) ou *linear along* un axe (pour une bande).
-3. **Appliquer** -- **Apply to list**. Faites ensuite la suppression de la
-   grille, le niveau de Fermi et la conversion en k sur le résultat.
+- **Calibration d'échelle angulaire (`[angle]`)** -- corrige la compression
+  d'échelle angulaire de l'analyseur directement sur les axes angulaires, sans
+  rééchantillonner les intensités. Pour SOLEIL ANTARES MBS A-1 en mode grand
+  angle **`L4Ang0d8`**, les métadonnées `MBS.*` calculent automatiquement
+  $S_{\text{slit}}(R)$ et $S_{\text{defl}}(R)$ ($R = E_k / E_p$, validé sur
+  $R \in [0.40, 1.50]$ pour toutes les énergies de passage). Les modes non
+  étalonnés (`L4MAng0d7`, `L4Ang1d6`, `L4Ang3d9`) acceptent une saisie
+  manuelle ; les modes spatiaux (`L4MSpat5`) et les données déjà étalonnées
+  sont automatiquement bloqués.
+- **Correction du trapèze (`[keystone]`)** -- placez les quatre coins jaunes
+  sur la zone éclairée ; l'image de droite la montre rendue rectangulaire,
+  le nombre de coups de chaque ligne conservé.
+- **Zones défectueuses (`[badpx]`)** -- **Add a region** et déplacez-la sur un
+  point mort ou chaud, ou **Find bad pixels** ; remplissage *smooth* (pour un
+  point) ou *linear along* un axe (pour une bande).
+
+Cliquez sur **Apply to list**, puis faites le niveau de Fermi, la correction
+de surface de Fermi et la conversion en k sur le résultat.
 
 ## 4.6 Soustraction du fond
 

@@ -171,13 +171,49 @@ def test_detector_window_corrects_a_map(app):
                       {"x": "Deflector (deg)", "k": "Slit (deg)",
                        "z": "Kinetic energy (eV)"}, source_label="m")
     dialog = DetectorDialog(("m", cube))
-    dialog.stepper.go(1)
-    assert len(dialog.find_regions()) == 1
+    dialog.set_mode("regions")
     dialog.stepper.go(2)
+    assert len(dialog.find_regions()) == 1
+    dialog.stepper.go(4)
     result = dialog.apply_to_list(background=False)
+    assert result.source_label == "m [badpx]"
     assert result.scan.value.shape == (3, 61, 41)
     assert np.allclose(result.scan.value, 1.0)
     assert result.scan.info["detcorr.fill"] == "smooth (harmonic)"
+
+
+def test_detector_window_angle_scale_mode_and_suffix(app):
+    from arpes_viewer.ui.panels.detector import DetectorDialog
+    th = np.linspace(-6.0, 6.0, 13)
+    ph = np.linspace(-18.615, 17.574, 41)
+    en = np.linspace(77.0, 93.0, 21)
+    info = {
+        "MBS.lens_mode": "L4Ang0d8",
+        "MBS.passenergy": "PE200",
+        "MBS.Acqui_mode": "Fixed",
+        "MBS.center_ke": 85.0,
+        "axis0.role": "angle",
+    }
+    cube = MemoryData("map", (th, ph, en), np.ones((13, 41, 21)),
+                      {"x": "Deflector (deg)", "k": "Slit (deg)",
+                       "z": "Kinetic energy (eV)"}, source_label="gr",
+                      source_info=info)
+    dialog = DetectorDialog(("gr", cube))
+    assert dialog.mode() == "angle_scale"
+    assert dialog.s_slit_spin.value() == pytest.approx(0.688974, abs=1e-4)
+    assert dialog.s_defl_spin.value() == pytest.approx(0.6028, abs=1e-4)
+    dialog.stepper.go(3)
+    dialog.stepper.go(4)
+    result = dialog.apply_to_list(background=False)
+    assert result.source_label == "gr [angle]"
+    assert result.scan.info["det.angle_scale.applied"] is True
+    assert result.scan.info["det.angle_scale.version"] == "ANTARES_MBS_L4Ang0d8_v1"
+    assert result.scan.x[-1] == pytest.approx(6.0 / result.scan.info["det.angle_scale.s_defl"])
+    assert result.scan.k[-1] == pytest.approx(17.574 / result.scan.info["det.angle_scale.s_slit"])
+    # Opening again on already-calibrated dataset disables angle_scale mode
+    again = DetectorDialog(("gr [angle]", result))
+    assert not again.mode_angle_radio.isEnabled()
+    assert again.mode() == "keystone"
 
 
 def test_detector_window_lays_the_trapezoid_out_for_the_restored_axis(app):
@@ -191,13 +227,15 @@ def test_detector_window_lays_the_trapezoid_out_for_the_restored_axis(app):
                           {"x": "Deflector (deg)", "k": "Slit (deg)",
                            "z": "Kinetic energy (eV)"}, source_label="m")
 
-    dialog = DetectorDialog(("m", cube()))
+    dialog = DetectorDialog(("m", cube()), mode="keystone")
     dialog.show()
+    dialog.stepper.go(1)
     dialog.along_combo.setCurrentIndex(1)
     dialog.keystone_box.setChecked(True)
     corners, label = dialog.corners(), dialog.keystone_label.text()
     dialog.close()                                   # keeps the settings
-    again = DetectorDialog(("m", cube()))
+    again = DetectorDialog(("m", cube()), mode="keystone")
+    again.stepper.go(1)
     assert again.along_combo.currentIndex() == 1 and again.keystone_box.isChecked()
     assert np.allclose(again.corners(), corners)
     assert again.keystone_label.text() == label

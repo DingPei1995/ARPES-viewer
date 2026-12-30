@@ -142,7 +142,10 @@ python devtools/figure_tests.py docs/images [存放 .afig 文件的文件夹]
 |---|---|---|
 | `[combined …]` | Combine…、重复扫描求和 | 多个数据拼接、堆叠或求和 |
 | `[degrid] / [grid]` | Remove detector grid… | 去除探测器网格 / 网格本身 |
-| `[det]` | 探测器校正 | 梯形与区域校正 |
+| `[badpx]` | 探测器校正（坏区） | 坏点或热点区域填补 |
+| `[keystone]` | 探测器校正（梯形畸变） | 梯形受光区域拉伸为矩形 |
+| `[angle]` | 探测器校正（角度标定） | 分析器角度尺度压缩校正 |
+| `[det]` | 探测器校正 | 组合或旧版探测器校正 |
 | `[crop]` | Truncate…、`L.crop` | 按坐标范围截取 |
 | `[bin]` | Compress…、`L.bin` | 按块求和（合并点） |
 | `[despike]` | Smooth…（去尖峰） | 去除尖峰 |

@@ -179,7 +179,10 @@ in the order a processing usually runs (`arpes_viewer/tools/runtime/naming.py`):
 |---|---|---|
 | `[combined …]` | Combine…, sum of repeated scans | datasets joined, stacked or summed into one |
 | `[degrid] / [grid]` | Remove detector grid… | the detector's grid removed / the grid itself |
-| `[det]` | Detector correction | keystone and region corrections |
+| `[badpx]` | Detector correction (bad regions) | dead or hot detector pixels patched |
+| `[keystone]` | Detector correction (keystone) | trapezoidal detector image straightened |
+| `[angle]` | Detector correction (angle scale) | analyzer angular scale calibrated |
+| `[det]` | Detector correction | combined or legacy detector corrections |
 | `[crop]` | Truncate…, `L.crop` | cut to a range of its axes |
 | `[bin]` | Compress…, `L.bin` | points summed in blocks |
 | `[despike]` | Smooth… (spike removal) | spikes removed |

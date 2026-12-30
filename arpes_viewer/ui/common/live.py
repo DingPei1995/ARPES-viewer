@@ -1353,43 +1353,93 @@ class Live:
     def detector_correction(self, name: str, keystone=None, regions=None,
                             find_bad: bool = False, method: str = "smooth (harmonic)",
                             conserve: bool = True, threshold: float = 0.3,
-                            new_name: str = "") -> dict:
-        """Detector corrections (tool panel, Detector corrections), on the
-        detector's own pixels -- a cut, or every (slit, energy) slice of a
-        map or kz map: ``keystone``, four (angle, energy) corners of the
-        trapezoidal image, made a rectangle (``conserve`` keeps each line's
-        counts); ``regions``, rectangles [x0, x1, y0, y1] (angle, energy) of
-        dead or bad pixels, patched from their surroundings by ``method``
-        ("linear along x", "linear along y", "smooth (harmonic)"); or
-        ``find_bad`` to find them (pixels off their neighbourhood's median
-        by more than ``threshold``). Before a de-grid's neighbours, a k
-        conversion or a Fermi-surface correction. Returns the new row and
-        the regions patched."""
+                            new_name: str = "", angle_scale=None) -> dict:
+        """Detector corrections (tool panel, Detector corrections) on a cut,
+        map or kz map (after de-gridding if needed, before Fermi-surface
+        correction or k conversion):
+
+        - ``angle_scale``: analyzer angular scale calibration on the angle
+          axes (no intensity resampling) -- ``"auto"`` (SOLEIL ANTARES MBS A-1
+          ``L4Ang0d8`` ``Ek/Ep`` model from ``MBS.*`` metadata), ``(s_slit,
+          s_defl)``, a single float ``s_slit``, or a dict; tags ``[angle]``.
+        - ``keystone``: four ``(angle, energy)`` corners of a trapezoidal
+          image stretched to a rectangle (``conserve`` keeps each line's
+          counts); tags ``[keystone]``.
+        - ``regions``: rectangles ``[x0, x1, y0, y1]`` of dead or bad pixels
+          patched from surroundings by ``method`` (``"linear along x"``,
+          ``"linear along y"``, ``"smooth (harmonic)"``); or ``find_bad=True``
+          (pixels off their neighbourhood's median by more than
+          ``threshold``); tags ``[badpx]``.
+
+        Returns the new row, regions patched, keystone dict, and
+        ``angle_scale`` dict."""
         from arpes_viewer.tools.processing import detector
+        from arpes_viewer.tools.runtime.naming import tagged
         data = self.data(name)
         why = detector.not_on_detector(data.info)
         if why:
             raise ValueError(f"{name!r} is no longer on the detector's pixels: {why}")
         frames = detector.detector_frames(data.kind)
         x_axis, y_axis = data.axes[frames[0]], data.axes[frames[1]]
-        values = np.asarray(data.values, dtype=float)
+        energy_axis = data.axes[-1]
+        energy_label = data.labels[-1] if data.labels else ""
+        scale = detector.parse_angle_scale_spec(
+            angle_scale, data.info, energy_axis, energy_label=energy_label
+        )
         found = [detector.Region(*r) for r in (regions or [])]
+        values = None
         if find_bad:
+            values = np.asarray(data.values, dtype=float)
             mean = values if values.ndim == 2 else np.nanmean(values, axis=0)
             found += detector.find_bad_regions(mean, x_axis, y_axis,
                                                threshold=float(threshold))
         shape = detector.Keystone.from_corners(keystone) if keystone is not None else None
-        if shape is None and not found:
-            raise ValueError("nothing to correct: give keystone corners, "
-                             "regions, or find_bad=True")
-        corrected = detector.apply_to(values, data.axes, data.kind, keystone=shape,
-                                      regions=found, method=method, conserve=conserve)
+        if shape is None and not found and scale is None:
+            raise ValueError("nothing to correct: give angle_scale, keystone "
+                             "corners, regions, or find_bad=True")
+
+        if shape is not None or found:
+            if values is None:
+                values = np.asarray(data.values, dtype=float)
+            corrected = detector.apply_to(
+                values, data.axes, data.kind, keystone=shape,
+                regions=found, method=method, conserve=conserve
+            )
+        else:
+            # Angle-scale only: zero-copy on pixel intensities
+            corrected = np.asarray(data.values)
+
+        out_axes = tuple(data.axes)
+        extra_info = {}
+        axis0_role = str((data.info or {}).get("axis0.role", "angle") or "angle")
+        if scale is not None:
+            out_axes = detector.rescale_angle_axes(
+                out_axes, data.kind, scale, axis0_role=axis0_role, info=data.info
+            )
+            extra_info.update(
+                detector.angle_scale_provenance(
+                    scale, data.axes, data.kind, axis0_role=axis0_role
+                )
+            )
+
+        active = [k for k, on in (
+            ("angle", scale is not None),
+            ("keystone", shape is not None),
+            ("badpx", bool(found)),
+        ) if on]
+        tag = active[0] if len(active) == 1 else "det"
+        target_name = new_name or tagged(self._name(self._key(name)), tag)
         boxes = [[r.x0, r.x1, r.y0, r.y1] for r in found]
-        row = self._derive(name, corrected, data.axes, "detector",
-                           {"keystone": shape.as_dict() if shape else None,
-                            "regions": boxes, "method": method}, new_name)
+        row = self._derive(
+            name, corrected, out_axes, "detector",
+            {"keystone": shape.as_dict() if shape else None,
+             "regions": boxes, "method": method,
+             "angle_scale": scale.as_dict() if scale else None},
+            target_name, info=extra_info,
+        )
         return _plain({"row": row, "regions": boxes,
-                       "keystone": shape.as_dict() if shape else None})
+                       "keystone": shape.as_dict() if shape else None,
+                       "angle_scale": scale.as_dict() if scale else None})
 
     def _core_level_edc(self, name, fermi_level=None, photon_energy=None,
                         work_function=None):

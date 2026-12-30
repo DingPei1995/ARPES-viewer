@@ -149,13 +149,23 @@ MCP（六角）和网栅（方形）图案会印在每一幅图像上。**请最
 
 ## 4.5 探测器校正
 
-作用于原始测量的 cut、map 或 kz map：
+如需去网格，请**务必先对原始数据做去网格（Remove detector grid）**；之后选中 cut、
+map 或 kz map，打开工具面板 → Basic → **Detector corrections...**。打开时会先询问
+要执行哪一种独立校正（各自对应不同的数据集标签后缀）：
 
-1. **梯形畸变** —— 勾选 *Correct a trapezoidal image*，把四个黄色角点拖到受光区的四个角上；
-   右图显示校正为矩形后的结果，每行总计数保持不变。
-2. **坏区** —— **Add a region** 并拖到坏点或热点上，或点击 **Find bad pixels** 自动查找；
-   填补方式 *smooth*（适合点状坏区）或 *linear along* 某个轴（适合条状坏区）。
-3. **应用** —— **Apply to list**。之后再对结果做去网格、费米能级和 k 转换。
+- **角度尺度标定（`[angle]`）** —— 直接对角度坐标轴做尺度还原，不对像素强度重采样。
+  对于 SOLEIL ANTARES MBS A-1 分析器的宽角 **`L4Ang0d8`** 模式，会自动读取 `MBS.lens_mode`、
+  `MBS.passenergy` 和参考动能 $E_k$，按 $R = E_k / E_p$ 通用曲线（验证区间 $R \in [0.40, 1.50]$，
+  覆盖全部通能）自动填入 $S_{\text{slit}}$ 与 $S_{\text{defl}}$；未标定角度模式（`L4MAng0d7`、
+  `L4Ang1d6`、`L4Ang3d9`）及其他分析器可手动输入系数；空间模式（`L4MSpat5`）和已校正过
+  角度尺度的数据会自动拦截。
+- **梯形畸变校正（`[keystone]`）** —— 把四个黄色角点拖到受光区的四个角上；右图显示
+  校正为矩形后的结果，每行总计数保持不变。
+- **坏区填补（`[badpx]`）** —— 点击 **Add a region** 并拖到坏点或热点上，或点击
+  **Find bad pixels** 自动查找；填补方式 *smooth*（适合点状坏区）或 *linear along*
+  某个轴（适合条状坏区）。
+
+点击 **Apply to list** 后，再对结果做费米能级校正、费米面拉直和 k 转换。
 
 ## 4.6 扣除背底
 

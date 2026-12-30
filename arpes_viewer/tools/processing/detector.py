@@ -36,27 +36,53 @@ import numpy as np
 from scipy import ndimage, sparse
 from scipy.sparse.linalg import splu
 
+from arpes_viewer.tools.processing.antares_angle_calib import (
+    CALIBRATED_MODES,
+    KNOWN_UNBENCHMARKED_ANGLE_MODES,
+    MODEL_VERSION,
+    AngleScale,
+    angle_scale_provenance,
+    antares_mbs_angle_scales,
+    compression_severity,
+    detect_antares_angle_scale,
+    inspect_antares_metadata,
+    mbs_lens_mode,
+    mbs_pass_energy,
+    parse_angle_scale_spec,
+    parse_pass_energy,
+    rescale_angle_axes,
+)
+
 __all__ = ["Keystone", "keystone_correct", "Region", "patch_regions",
            "find_bad_regions", "detector_frames", "apply_to", "not_on_detector",
            "subpixel_shift_2d", "align_frames_subpixel",
-           "mcp_nonlinearity_correction"]
+           "mcp_nonlinearity_correction",
+           "MODEL_VERSION", "CALIBRATED_MODES",
+           "KNOWN_UNBENCHMARKED_ANGLE_MODES", "AngleScale",
+           "parse_pass_energy", "compression_severity", "mbs_lens_mode",
+           "mbs_pass_energy", "antares_mbs_angle_scales",
+           "detect_antares_angle_scale", "inspect_antares_metadata",
+           "parse_angle_scale_spec", "rescale_angle_axes",
+           "angle_scale_provenance"]
 
 
 def not_on_detector(info: dict):
     """Why this dataset is no longer on the detector's pixels, or None.
 
     The de-grid tool's test (:func:`tools.processing.degrid.not_pixel_locked`)
-    except that de-gridding itself is allowed before these corrections: it
-    does not move a pixel.
+    except that de-gridding itself and earlier separate detector corrections
+    (e.g. bad-region patching followed by angular-scale calibration) are
+    allowed here; de-gridding itself must still run first on raw data.
     """
     from arpes_viewer.tools.processing.degrid import not_pixel_locked
 
     kept = {}
     for key, value in (info or {}).items():
-        if str(key).startswith("degrid."):
+        skey = str(key)
+        if skey.startswith(("degrid.", "detcorr.", "det.angle_scale.")):
             continue
-        if (str(key).startswith("proc.step.") and not str(key).endswith(".from")
-                and str(value).split("(")[0].strip() == "degrid"):
+        if (skey.startswith("proc.step.") and not skey.endswith(".from")
+                and str(value).split("(")[0].strip() in ("degrid", "detector")):
             continue
         kept[key] = value
     return not_pixel_locked(kept)

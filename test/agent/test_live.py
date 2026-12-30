@@ -391,9 +391,28 @@ def test_the_remaining_tools_are_operations(program, tmp_path):
         source_label="dead"), "dead")
     fixed = L.detector_correction("dead", find_bad=True)
     assert fixed["regions"]
+    assert fixed["row"].endswith("[badpx]")
     assert np.nanmin(L.data(fixed["row"]).values[20:23, 30:33]) > 90
     with pytest.raises(ValueError, match="nothing to correct"):
         L.detector_correction("dead")
+
+    # detector: ANTARES L4Ang0d8 angular scale calibration (auto, zero-copy)
+    program.add_memory_dataset(MemoryData(
+        "map", (np.linspace(-6, 6, 7), np.linspace(-18, 18, 19), np.linspace(77, 93, 9)),
+        np.ones((7, 19, 9)),
+        {"x": "Deflector (deg)", "k": "Slit (deg)", "z": "Kinetic energy (eV)"},
+        source_label="antares_gr",
+        source_info={"MBS.lens_mode": "L4Ang0d8", "MBS.passenergy": "PE200",
+                     "MBS.Acqui_mode": "Fixed", "MBS.center_ke": 85.0,
+                     "axis0.role": "angle"},
+    ), "antares_gr")
+    scaled = L.detector_correction("antares_gr", angle_scale="auto")
+    assert scaled["row"].endswith("[angle]")
+    assert scaled["angle_scale"]["s_slit"] == pytest.approx(0.688974, abs=1e-5)
+    assert scaled["angle_scale"]["s_defl"] == pytest.approx(0.6028, abs=1e-5)
+    assert L.data(scaled["row"]).info["det.angle_scale.applied"] is True
+    with pytest.raises(ValueError, match="already applied"):
+        L.detector_correction(scaled["row"], angle_scale="auto")
 
     # core levels: Au 4f on a kinetic axis (hv 150, W 4.5)
     kinetic = np.linspace(50, 70, 400)

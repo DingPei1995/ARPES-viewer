@@ -443,19 +443,27 @@ add it to the list. Two modes: (1) pass ``value`` (and optional
 first two axes) to take an arbitrary cut along a high-symmetry path.
 Returns the new cut row's name.
 
-#### `L.detector_correction(name, keystone=None, regions=None, find_bad=False, method='smooth (harmonic)', conserve=True, threshold=0.3, new_name='')`
+#### `L.detector_correction(name, keystone=None, regions=None, find_bad=False, method='smooth (harmonic)', conserve=True, threshold=0.3, new_name='', angle_scale=None)`
 
-Detector corrections (tool panel, Detector corrections), on the
-detector's own pixels -- a cut, or every (slit, energy) slice of a
-map or kz map: ``keystone``, four (angle, energy) corners of the
-trapezoidal image, made a rectangle (``conserve`` keeps each line's
-counts); ``regions``, rectangles [x0, x1, y0, y1] (angle, energy) of
-dead or bad pixels, patched from their surroundings by ``method``
-("linear along x", "linear along y", "smooth (harmonic)"); or
-``find_bad`` to find them (pixels off their neighbourhood's median
-by more than ``threshold``). Before a de-grid's neighbours, a k
-conversion or a Fermi-surface correction. Returns the new row and
-the regions patched.
+Detector corrections (tool panel, Detector corrections) on a cut,
+map or kz map (after de-gridding if needed, before Fermi-surface
+correction or k conversion):
+
+- ``angle_scale``: analyzer angular scale calibration on the angle
+  axes (no intensity resampling) -- ``"auto"`` (SOLEIL ANTARES MBS A-1
+  ``L4Ang0d8`` ``Ek/Ep`` model from ``MBS.*`` metadata), ``(s_slit,
+  s_defl)``, a single float ``s_slit``, or a dict; tags ``[angle]``.
+- ``keystone``: four ``(angle, energy)`` corners of a trapezoidal
+  image stretched to a rectangle (``conserve`` keeps each line's
+  counts); tags ``[keystone]``.
+- ``regions``: rectangles ``[x0, x1, y0, y1]`` of dead or bad pixels
+  patched from surroundings by ``method`` (``"linear along x"``,
+  ``"linear along y"``, ``"smooth (harmonic)"``); or ``find_bad=True``
+  (pixels off their neighbourhood's median by more than
+  ``threshold``); tags ``[badpx]``.
+
+Returns the new row, regions patched, keystone dict, and
+``angle_scale`` dict.
 
 #### `L.derivative(name, axis=1, order=2, window=None, new_name='')`
 
@@ -877,7 +885,7 @@ The tool panel's buttons, for what has no operation of its own above. The window
 | `fermi` | Fermi edge fit... | a cut or a map | Fit the Fermi edge: E_F and the resolution, then offset the energy axis to E - E_F. A cut opens with its viewer; a map with its slit cut, whose slider picks the cut to fit -- one E_F for the whole map, or one per cut, interpolated between them. |
 | `fscorr` | Fermi surface correction... | a cut, or a map or kz map before its k conversion | Straighten a Fermi edge the analyser bends, step by step: first how its curve is found -- clicked on the data viewer where the Fermi edge is, or fitted channel by channel on a reference cut or map of the main list (gold; a reference fitted before is not fitted again) -- then a polynomial through it, and every angle column shifted to flatten it. A map is corrected whole, from its slit cut. |
 | `degrid` | Remove detector grid... | a cut, or a map or kz map before its k conversion | Remove the detector's grid pattern. From a whole map (or kz map), using the map itself as the reference -- do this first, before a k conversion or Fermi-surface correction. From a cut, with a grid found on a map with the same settings if one is in the list, by notching the cut's own grid peaks otherwise. |
-| `detcorr` | Detector corrections... | a cut, or a map or kz map before its k conversion | Before anything else, on the detector's own pixels: make a trapezoidal (keystone) image rectangular again, and patch dead or bad regions of the detector from their neighbours. A cut, or every slice of a map at once. |
+| `detcorr` | Detector corrections... | a cut, or a map or kz map before its k conversion | Run after de-gridding (if needed), before Fermi-surface correction or k conversion. Choose one of three independent corrections: angular scale calibration [angle] (SOLEIL ANTARES MBS A-1 L4Ang0d8 Ek/Ep model or manual factors), keystone straightening [keystone], or bad-region patching [badpx]. A cut, or every slice of a map at once. |
 | `background` | Background subtraction... | cuts | Remove the intensity that is not the bands: Shirley or Tougaard inelastic background, a floor common to every angle, a smooth polynomial -- or divide out the Fermi cut-off. |
 | `kcut` | k conversion (cut)... | a cut in angle | Convert a cut to momentum. By default a vertical line on the cut picks Γ's slit angle (Γ taken to lie on the cut); Advanced inherits Γ from a converted map. Starts from the last conversion of a cut of the same size. |
 | `corelevel` | Core-level check... | a cut | The angle-integrated EDC on a binding-energy scale (E_F fitted): click the peaks, and a window beside it guesses their elements, doublets included -- the sample's or contamination; a zoom window fits overlapping peaks together. |
@@ -976,7 +984,7 @@ The tool panel's buttons, for what has no operation of its own above. The window
 - **`op_line_fit`** -- [Processing] Fit a cut line by line (tool panel, MDC fit / EDC fit): ``direction`` "mdc" (each line at one energy, the peaks' centres in angle or k) or "edc" (each line at one angle or k, centres in energy). ``bands`` is a list of {"name", "seeds": [[position, centre, width], ...], "shape": "lorentzian"|"gaussian"|"voigt"}: a seed says where the band is at one line (``position`` along the lines, e.g. the energy of an MDC). ``background`` "none", "constant", "linear" or "shirley"; ``resolution`` Gaussian FWHM; ``fermi`` multiplies an EDC model by the Fermi function at ``ef`` and ``temperature``. ``bounds`` (lo, hi) limits the lines; ``step`` takes every n-th. Returns per band the positions, centres, their errors and widths (and writes them to ``save_csv``). (Needs the program open with --agent-bridge.)
 - **`op_fit_peaks`** -- [Processing] Fit one or more peaks on a single 1-D MDC or EDC (extracted along ``along``, averaged over ``ranges`` of the other axes, optionally cropped to ``fit_range`` (lo, hi)). ``centres`` is a list of starting peak positions (e.g. ``[-0.85, -0.64]``); ``width`` is the initial FWHM (one number, or one per peak); ``shape`` is "lorentzian", "gaussian" or "voigt"; ``background`` is "linear", "constant", "none" or "shirley"; ``weighting`` is "none" (unweighted) or "poisson". Uses the program's fit engine (``peaks.fit_line``). Returns each peak's centre, centre_error, width, width_error, height and area, plus ``delta`` and ``delta_error`` (|c2 - c1| and quadrature error) when two peaks are fitted. (Needs the program open with --agent-bridge.)
 - **`op_extract_cut`** -- [Processing] Extract a 2-D cut from a 3-D map (angle map, k-map or kz map) and add it to the list. Two modes: (1) pass ``value`` (and optional ``half_width``) along ``axis`` (0 = deflector/kx/hv -> slit cut, 1 = slit/ky -> deflector cut) to take a real constant-axis slice; (2) pass ``points`` (a list of 2..6 ``[x, y]`` waypoints in the map's first two axes) to take an arbitrary cut along a high-symmetry path. Returns the new cut row's name. (Needs the program open with --agent-bridge.)
-- **`op_detector_correction`** -- [Processing] Detector corrections (tool panel, Detector corrections), on the detector's own pixels -- a cut, or every (slit, energy) slice of a map or kz map: ``keystone``, four (angle, energy) corners of the trapezoidal image, made a rectangle (``conserve`` keeps each line's counts); ``regions``, rectangles [x0, x1, y0, y1] (angle, energy) of dead or bad pixels, patched from their surroundings by ``method`` ("linear along x", "linear along y", "smooth (harmonic)"); or ``find_bad`` to find them (pixels off their neighbourhood's median by more than ``threshold``). Before a de-grid's neighbours, a k conversion or a Fermi-surface correction. Returns the new row and the regions patched. (Needs the program open with --agent-bridge.)
+- **`op_detector_correction`** -- [Processing] Detector corrections (tool panel, Detector corrections) on a cut, map or kz map (after de-gridding if needed, before Fermi-surface correction or k conversion): - ``angle_scale``: analyzer angular scale calibration on the angle axes (no intensity resampling) -- ``"auto"`` (SOLEIL ANTARES MBS A-1 ``L4Ang0d8`` ``Ek/Ep`` model from ``MBS.*`` metadata), ``(s_slit, s_defl)``, a single float ``s_slit``, or a dict; tags ``[angle]``. - ``keystone``: four ``(angle, energy)`` corners of a trapezoidal image stretched to a rectangle (``conserve`` keeps each line's counts); tags ``[keystone]``. - ``regions``: rectangles ``[x0, x1, y0, y1]`` of dead or bad pixels patched from surroundings by ``method`` (``"linear along x"``, ``"linear along y"``, ``"smooth (harmonic)"``); or ``find_bad=True`` (pixels off their neighbourhood's median by more than ``threshold``); tags ``[badpx]``. Returns the new row, regions patched, keystone dict, and ``angle_scale`` dict. (Needs the program open with --agent-bridge.)
 - **`op_derivative`** -- [Processing] The (negated) ``order``-th derivative along ``axis`` (index), by local polynomial fit over ``window`` (axis units). Returns the new row. (Needs the program open with --agent-bridge.)
 - **`op_curvature`** -- [Processing] Curvature of a 2-D cut or map plane: ``mode`` "2d" (isotropic), "x" or "y" (one-dimensional along that axis); ``a0`` the dimensionless free parameter. Returns the new row. (Needs the program open with --agent-bridge.)
 - **`op_minimum_gradient`** -- [Processing] The minimum-gradient picture of a cut, or of every constant-energy plane of a map: bands are where the intensity's gradient is smallest. ``form`` "ratio" is I/|grad I| (the usual one: slow intensity changes cancel, empty regions stay dark), "inverse" 1/|grad I|, "modulus" |grad I| itself (bands dark). ``floor`` caps the brightness of flat patches (a fraction of the gradient's RMS; lower it on smoothed data); ``ratio`` above 1 weighs the second axis less. First derivatives only, so less noisy than ``derivative`` or ``curvature`` -- but smooth noisy data first (``smooth``). A picture to find bands on, not a quantity: take numbers from a fit. Returns the new row. (Needs the program open with --agent-bridge.)
@@ -1034,6 +1042,7 @@ Qt-free functions, for a computation of your own on `L.data(row).values` / `.axe
 - **`momentum.kzmap`** -- Putting a photon-energy scan onto one Fermi level. `align`, `align_to_levels`, `fit_levels`, `fit_of`, `fit_record`, `levels_from_points`, `levels_from_reference`, `normalise_totals`, `process_kz_map`, `region_edc`, `segment_breaks`
 - **`momentum.rebin`** -- Averaging for a conversion onto a grid coarser than the measurement. `bin_average`, `box_filter`, `box_kernel`, `is_reduction`
 - **`processing.analysis`** -- Two analysis operations, as plain numpy/scipy functions with no Qt anywhere -- the same split as ``tools/momentum/kspace.py``, so both can be tested (and reused. `arbitrary_cut`, `fit_feature`, `fs_correction`, `line_samples`, `offset_per_channel`, `shift_bins`
+- **`processing.antares_angle_calib`** -- Analyzer angular-scale calibration for SOLEIL ANTARES MBS A-1 (and manual angular scale factors for any analyzer). `angle_scale_provenance`, `antares_mbs_angle_scales`, `compression_severity`, `detect_antares_angle_scale`, `inspect_antares_metadata`, `mbs_lens_mode`, `mbs_pass_energy`, `parse_angle_scale_spec`, `parse_pass_energy`, `rescale_angle_axes`
 - **`processing.combine`** -- Datasets measured in pieces, joined back into one. `interp_axis`, `join`, `plan`
 - **`processing.cutops`** -- Arithmetic between two cuts: dichroism, asymmetries, and dividing by a reference. `axis_unit`, `combine`, `looks_like_counts`, `metadata_differences`, `polarisation_warnings`
 - **`processing.dataops`** -- Three bulk operations, as plain numpy functions with no Qt: **truncate**, **self-normalisation** and **compress** (binning -- resampling is deliberately left ou. `axis_index`, `axis_summary`, `compress`, `normalise_presets`, `resolve_bounds`, `same_format`, `self_normalize`, `swap_axes`, `truncate`

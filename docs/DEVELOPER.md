@@ -76,7 +76,7 @@ subpackages group modules by what they are for.
 | `processing/degrid.py` | Removing the detector grid: the map's own grid estimate, the per-slice contrast / shift / local fit, the single-cut paths, and the pixel-lock check. |
 | `processing/repeats.py` | Summing repeated scans: grid check, χ² of each scan against the others, energy shifts, the sum. |
 | `processing/ridge.py` | Ridge detection, on a plane or plane by plane through a cube. |
-| `processing/detector.py` | Keystone correction, bad-region patches, finding bad pixels, and the on-the-detector check. |
+| `processing/detector.py`, `processing/antares_angle_calib.py` | Keystone correction, bad-region patches, finding bad pixels, SOLEIL ANTARES MBS A-1 angular scale calibration, and the on-the-detector check. |
 | `crystal/tightbinding.py` | Neighbour shells, the linear (and robust) tight-binding fit, the azimuth scan, reading band points. |
 | `crystal/structure.py`, `crystal/last_crystal.py` | Crystal structures: CIF reading and symmetry expansion, cells of atoms, Miller planes and atomic layers; and the Brillouin-zone tool's last crystal, for the tools that reuse it. |
 | `processing/cutops.py` | Arithmetic between two cuts: scaling, resampling, dichroism, reference division, Poisson uncertainty, and which recorded conditions differ. |

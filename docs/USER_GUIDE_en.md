@@ -2,7 +2,7 @@
 
 *[中文版 / Chinese version](USER_GUIDE_zh.md) · [Version française](USER_GUIDE_fr.md)*
 
-*Last updated: 17 December 2026 — for ARPES viewer v1.5.0*
+*Last updated: 30 December 2026 — for ARPES viewer v1.5.1*
 
 The version and its date are in the main window's title bar and on its last
 line. Bug reports, questions and the latest version:
@@ -305,7 +305,10 @@ in the order a processing usually runs (`arpes_viewer/tools/runtime/naming.py`):
 |---|---|---|
 | `[combined …]` | Combine…, sum of repeated scans | datasets joined, stacked or summed into one |
 | `[degrid] / [grid]` | Remove detector grid… | the detector's grid removed / the grid itself |
-| `[det]` | Detector correction | keystone and region corrections |
+| `[badpx]` | Detector correction (bad regions) | dead or hot detector pixels patched |
+| `[keystone]` | Detector correction (keystone) | trapezoidal detector image straightened |
+| `[angle]` | Detector correction (angle scale) | analyzer angular scale calibrated |
+| `[det]` | Detector correction | combined or legacy detector corrections |
 | `[crop]` | Truncate…, `L.crop` | cut to a range of its axes |
 | `[bin]` | Compress…, `L.bin` | points summed in blocks |
 | `[despike]` | Smooth… (spike removal) | spikes removed |
@@ -1133,16 +1136,30 @@ every slice while the photoemission moves. **Find and remove the grid**:
 
 ## 4.5 Detector corrections
 
-On a cut, map or kz map as measured:
+Run **Remove detector grid** on the raw measurement first if needed; then
+select the cut, map or kz map and open Tool panel → Basic → **Detector
+corrections...**. On opening, choose which of the three independent
+corrections to apply (each creates a dataset with its own tag):
 
-1. **Keystone** -- tick *Correct a trapezoidal image* and drag the four
-   yellow corners onto the lit area; the right picture shows it made
-   rectangular, each line's counts kept.
-2. **Bad regions** -- **Add a region** and drag it over a dead or hot spot,
-   or **Find bad pixels**; fill *smooth* (best for a spot) or *linear
-   along* an axis (for a stripe).
-3. **Apply** -- **Apply to list**. Do the grid removal, Fermi level and k
-   conversion on the result.
+- **Angular scale calibration (`[angle]`)** -- corrects analyzer angular
+  scale compression directly on the angle axes without resampling pixel
+  intensities. For SOLEIL ANTARES MBS A-1 data in wide-angle **`L4Ang0d8`**
+  mode, `MBS.lens_mode`, `MBS.passenergy`, and reference kinetic energy are
+  detected automatically to compute $S_{\text{slit}}(R)$ and
+  $S_{\text{defl}}(R)$ ($R = E_k / E_p$, anchored for $R \in [0.40, 1.50]$
+  across all pass energies). Unbenchmarked angle modes (`L4MAng0d7`,
+  `L4Ang1d6`, `L4Ang3d9`) and other analyzers allow manual `(S_slit, S_defl)`
+  entry; spatial modes (`L4MSpat5`) and already-calibrated datasets are
+  automatically guarded.
+- **Keystone correction (`[keystone]`)** -- drag the four yellow corners
+  onto the trapezoidal lit area; the right picture shows it made rectangular
+  with each line's total counts kept.
+- **Bad regions (`[badpx]`)** -- **Add a region** and drag it over a dead or
+  hot spot, or press **Find bad pixels**; fill *smooth* (best for a spot) or
+  *linear along* an axis (for a stripe).
+
+Click **Apply to list**, then do Fermi-level alignment, Fermi-surface
+correction and k conversion on the result afterwards.
 
 ## 4.6 Background subtraction
 
