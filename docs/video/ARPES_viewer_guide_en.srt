@@ -1,47 +1,47 @@
 1
-00:00:00,000 --> 00:00:11,458
-Alex: Look at that publication figure! How do I turn my raw beamtime folder into THIS?!
+00:00:00,000 --> 00:00:13,906
+Alex: 3D notched cube (a), measured vs. DFT (b), stacked slices (c) — how do you build THAT from raw files?!
 
 2
-00:00:11,558 --> 00:00:22,680
-Dr. Soleil: With ARPES viewer! Build it step-by-step by hand — or let an AI agent drive it live!
+00:00:14,006 --> 00:00:26,568
+Dr. Soleil: With ARPES viewer! Let's see how Basic, Advanced & Figure tools build every panel — or let an AI agent do it!
 
 3
-00:00:22,780 --> 00:00:38,966
-Reads raw files natively across Europe's ARPES synchrotrons (SOLEIL, Diamond, ALBA, MAX IV, BESSY, Elettra, SOLARIS, ASTRID2) + ALS!
+00:00:26,668 --> 00:00:39,854
+Native readers across Europe (SOLEIL, Diamond, ALBA, MAX IV, BESSY II, Elettra, SOLARIS, ASTRID2) + ALS (USA)!
 
 4
-00:00:39,066 --> 00:00:52,204
-Stage 1: Load raw scans -> clean (degrid & Fermi edge) -> convert Fermi map to k-space.
+00:00:39,954 --> 00:00:52,804
+Not on the map? Add a custom lab loader (1 small file) or your own analysis tools — no core edits needed!
 
 5
-00:00:52,304 --> 00:01:06,114
-Stage 2: Fit DFT/Wannier bands (Z & shift) onto your data + generate 3D notched cube & stacked contours.
+00:00:52,904 --> 00:01:08,490
+3 clear tabs: Basic (clean, k-space, 2D BZ) · Advanced (fits, 3D views) · Figure (3D BZ, DFT, Composer).
 
 6
-00:01:06,214 --> 00:01:23,216
-Stage 3: Arrange panels (a, b, c) in Figure Composer -> export PNG / PDF / SVG & save .afig.
+00:01:08,590 --> 00:01:27,512
+BZ Toolkit: map every cut onto its exact 2D BZ k-line (left) and pinpoint kz planes inside the 3D BZ (right)!
 
 7
-00:01:23,316 --> 00:01:32,926
-Need deeper analysis? 2D curvature, MDC/EDC fits, dichroism & nano-ARPES SPEM are one click away.
+00:01:27,612 --> 00:01:45,478
+Panels (a) & (c): in Advanced -> 3D Views, carve the notched Fermi cube (a) and export Stacked Slices (c)!
 
 8
-00:01:33,026 --> 00:01:41,700
-Alex: How do I let an AI agent go from raw data to a publication figure safely?!
+00:01:45,578 --> 00:02:07,788
+Panel (b) & Final Figure: fit DFT/Wannier bands (b), then arrange (a, b, c) in Figure Composer -> PDF/PNG/SVG!
 
 9
-00:01:41,800 --> 00:01:56,690
-AI Step 1: Pick Data (read-only) & Results folders, tick guardrails, type your request & Copy prompt.
+00:02:07,888 --> 00:02:27,410
+AI Step 1: Pick model tier (Frontier / Small 7B-14B / Nano 3B-4B) -> tailored prompt generated & copied!
 
 10
-00:01:56,790 --> 00:02:16,552
-AI Step 2: Paste into Claude/MCP app -> runs locally via API.md -> watch live check marks & Pause anytime!
+00:02:27,510 --> 00:02:46,744
+AI Step 2: Paste into your AI app -> connection test passes (green light!) -> raw data stays 100% local!
 
 11
-00:02:16,652 --> 00:02:28,230
-AI Step 3: Intermediate datasets preserved + publication figure saved in Results — 100% reproducible!
+00:02:46,844 --> 00:03:01,038
+AI Step 3: Chat iteratively with your agent -> confirm parameters -> generate Experiment Update & Figure!
 
 12
-00:02:28,330 --> 00:02:39,182
-Two smooth paths: By Hand (Load -> k-Space -> DFT & 3D -> Composer) or AI Agent (Setup -> Paste -> Watch & Verify)!
+00:03:01,138 --> 00:03:13,646
+Extend with custom loaders/tools · Master 2D/3D BZ & 3D figures · Chat with any AI model (Nano -> Frontier)!

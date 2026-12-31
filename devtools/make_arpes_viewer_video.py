@@ -1,14 +1,18 @@
 """Generate South Park paper-cutout style animated User Guide videos (1080p MP4 + SRT)
-for ARPES viewer (English ``en`` and French ``fr``).
+for ARPES viewer (English ``en`` and French ``fr``) — v3.
 
-Narrative structure (focused & goal-driven):
-  1. Hook: Show the finished demo publication figure (example_figure_1.png) first — how do we get there?
-  2. Visual Map of Europe (+ US ALS inset): animated synchrotron pins across Europe instead of a laundry list.
-  3. Core pipeline to build the publication figure (4 prioritized steps):
-     Raw data -> k-space & BZ -> DFT/Wannier band comparison & 3D views -> Figure Composer (PNG/PDF/SVG/.afig).
-  4. Deep-dive: How an AI agent runs the exact same pipeline end-to-end from raw data to publication figure
-     while raw data stay local (AI assistant... button -> folders & rules -> Copy prompt -> Live steps + Pause).
-  5. Outro: Two-track cheat sheet (By Hand vs. With AI Agent).
+Key highlights:
+  1. Hook: Show the finished demo publication figure (a, b, c) upfront.
+  2. Visual Map of Europe (+ US ALS inset) with natural spoken pronunciation ("Alba", "Soleil", "Solaris").
+  3. Extensibility: Any lab can add a custom loader or custom analysis tool without touching core code.
+  4. Clear Tool Bar hierarchy (Basic / Advanced / Figure) tied directly to publication figures:
+     - 2D BZ (mapping cuts directly into k-space) & 3D BZ (pinpointing kz planes from photon-energy scans).
+     - Advanced 3D Views: how demo panel (a) notched cube and panel (c) stacked slices are created.
+     - Figure tab: how demo panel (b) DFT/Wannier band comparison and final Figure Composer layout are created.
+  5. Animated step-by-step AI Agent workflow:
+     - Choosing model size (Frontier / Small 7B-14B / Nano 3B-4B) -> generating tailored prompt -> copying to your AI app
+     - Connection test passing (green status light)
+     - Multi-turn conversation with the agent -> live local processing -> finished experiment update & publication figure!
 
 Output:
   docs/video/ARPES_viewer_guide_<lang>.mp4  (1920x1080, 24 fps, H.264 + AAC)
@@ -35,7 +39,7 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = Path(__file__).resolve().parent.parent
 IMG_DIR = HERE / "docs" / "images"
 OUT_DIR = HERE / "docs" / "video"
-CACHE_DIR = Path("/tmp/arpes_viewer_sp_video_cache_v2")
+CACHE_DIR = Path("/tmp/arpes_viewer_sp_video_cache_v3")
 
 W, H = 1920, 1080
 FPS = 24
@@ -73,10 +77,10 @@ def load_font(size: int, bold: bool = True) -> ImageFont.FreeTypeFont | ImageFon
 
 @dataclass
 class Line:
-    scene: str            # "hook" | "europe_map" | "monitor" | "outro"
+    scene: str            # "monitor" | "europe_map" | "toolbar_map" | "ai_tier" | "ai_connect" | "ai_chat" | "outro"
     speaker: str          # "user" | "sci"
-    text: str
-    subtitle: str
+    text: str             # TTS spoken text (natural pronunciation, e.g. "Alba" not "ALBA")
+    subtitle: str         # On-screen subtitle text
     images: tuple[str, ...] = ()
     callout: str = ""
     mon_label: str = ""
@@ -86,241 +90,210 @@ class Line:
 
 SCRIPTS: dict[str, list[Line]] = {
     "en": [
-        # 1. Hook — show the finished publication figure first!
+        # 1. Hook
         Line(
             scene="monitor", speaker="user", pose="panic",
             callout="FROM RAW ARPES DATA TO THIS PUBLICATION FIGURE?",
             images=("example_figure_1.png",),
-            mon_label="Demo Target: 3D Notched Fermi Cube (a), Measured vs. DFT Contours (b), Stacked Slices (c)",
-            text="Whoa! Look at this manuscript figure — a 3D Fermi-surface cube, measured versus calculated contours, and stacked slices! How do I turn my raw beamtime folder into something like that?!",
-            subtitle="Alex: Look at that publication figure! How do I turn my raw beamtime folder into THIS?!",
+            mon_label="Demo Publication Figure: 3D Notched Cube (a) · Measured vs. DFT (b) · Stacked Slices (c)",
+            text="Whoa! Look at this publication figure — a 3D notched Fermi-surface cube in panel a, measured versus calculated contours in panel b, and stacked constant-energy slices in panel c! How do you build all three from raw ARPES files?!",
+            subtitle="Alex: 3D notched cube (a), measured vs. DFT (b), stacked slices (c) — how do you build THAT from raw files?!",
         ),
         Line(
             scene="monitor", speaker="sci", pose="point",
-            callout="ARPES VIEWER · BY HAND OR WITH AN AI AGENT",
+            callout="ARPES VIEWER · BY HAND OR WITH YOUR AI AGENT",
             images=("example_figure_1.png",),
             mon_label="Install once:  pip install arpes-viewer   (Python 3.9+, open-source)",
-            text="With ARPES viewer! Install it with pip install arpes-viewer. You can build this exact figure step by step by hand — or let an AI agent run the entire pipeline for you while you watch!",
-            subtitle="Dr. Soleil: With ARPES viewer! Build it step-by-step by hand — or let an AI agent drive it live!",
+            text="With ARPES viewer! Install it with pip install arpes-viewer. Let's see how its Basic, Advanced, and Figure tools create every panel — and how your own AI agent can run the whole workflow through a live conversation!",
+            subtitle="Dr. Soleil: With ARPES viewer! Let's see how Basic, Advanced & Figure tools build every panel — or let an AI agent do it!",
         ),
 
-        # 2. Visual Map of Europe — supported beamlines
+        # 2. Europe Map (fixed pronunciation: Alba, Soleil, Solaris!)
         Line(
             scene="europe_map", speaker="sci", pose="point",
-            callout="NATIVE SUPPORT ACROSS EUROPEAN SYNCHROTRONS (+ ALS)",
-            mon_label="Native beamline loaders — zero manual file conversion",
-            text="First, wherever you measured, ARPES viewer reads your raw files natively — across Europe's major ARPES beamlines from SOLEIL, Diamond, and ALBA to MAX IV, BESSY, Elettra, SOLARIS, and ASTRID2, plus ALS in the US!",
-            subtitle="Reads raw files natively across Europe's ARPES synchrotrons (SOLEIL, Diamond, ALBA, MAX IV, BESSY, Elettra, SOLARIS, ASTRID2) + ALS!",
+            callout="NATIVE LOADERS ACROSS EUROPE (+ ALS)",
+            mon_label="Built-in native readers — open your beamtime folder directly",
+            text="First, ARPES viewer natively reads raw data from major European synchrotrons — Soleil, Diamond, Alba, Max Four, Bessy Two, Elettra, Solaris, and Astrid Two — plus A L S in the US!",
+            subtitle="Native readers across Europe (SOLEIL, Diamond, ALBA, MAX IV, BESSY II, Elettra, SOLARIS, ASTRID2) + ALS (USA)!",
         ),
 
-        # 3. Core Pipeline — How to build Example Figure 1 (clear priority!)
+        # 3. Extensibility: Custom Loaders & Custom Tools for ANY lab
         Line(
             scene="monitor", speaker="sci", pose="point",
-            callout="STEP 1 · LOAD RAW DATA & CONVERT TO MOMENTUM (k)",
-            images=("main_window_advanced.png", "map_k_contour.png"),
-            mon_label="Main Panel (datasets & tools)  ->  Fermi-Surface Map Converted to k-Space",
-            text="Here is how you build that publication figure in three focused stages. Stage one: open your folder, degrid and fit the Fermi edge if needed, and convert your Fermi-surface map into momentum space.",
-            subtitle="Stage 1: Load raw scans -> clean (degrid & Fermi edge) -> convert Fermi map to k-space.",
-        ),
-        Line(
-            scene="monitor", speaker="sci", pose="point",
-            callout="STEP 2 · COMPARE WITH THEORY & GRAB 3D VIEWS",
-            images=("bands_compare.png", "volume_view.png"),
-            mon_label="Calculated Bands (Wannier90 / VASP / QE: fit Z & shift)  +  3D Notched Cube",
-            text="Stage two: load your DFT or Wannier Hamiltonian in Calculated bands — ARPES viewer fits the renormalization Z and energy shift onto your cut, overlays orbital-weighted contours, and renders the 3D notched cube and stacked slices!",
-            subtitle="Stage 2: Fit DFT/Wannier bands (Z & shift) onto your data + generate 3D notched cube & stacked contours.",
-        ),
-        Line(
-            scene="monitor", speaker="sci", pose="point",
-            callout="STEP 3 · ARRANGE & EXPORT IN FIGURE COMPOSER",
-            images=("composer_colour_bar.png", "example_figure_1.png"),
-            mon_label="Figure Composer (layout, labels, colour bars)  ->  Manuscript PNG / PDF / SVG + .afig",
-            text="Stage three: open the Figure Composer! Arrange panels a, b, and c like a manuscript page, unify colour bars and labels, export crisp PNG, PDF, or SVG, and save a dot-afig project linked to your raw data.",
-            subtitle="Stage 3: Arrange panels (a, b, c) in Figure Composer -> export PNG / PDF / SVG & save .afig.",
-        ),
-        Line(
-            scene="monitor", speaker="sci", pose="point",
-            callout="PLUS: CURVATURE, MDC/EDC FITS, DICHROISM & SPEM",
-            images=("mdc_fit_panel.png", "spatial_scan.png"),
-            mon_label="Extra tools when you need them: 2D curvature, MDC/EDC & self-energy fits, nano-ARPES SPEM",
-            text="Of course, whenever you need deeper analysis — 2D curvature, MDC and EDC peak fits, dichroism, or nano-ARPES SPEM maps — they are all one click away.",
-            subtitle="Need deeper analysis? 2D curvature, MDC/EDC fits, dichroism & nano-ARPES SPEM are one click away.",
+            callout="OPEN & EXTENSIBLE · ADD YOUR OWN LAB LOADER OR TOOLS!",
+            images=("extending_loader_flow.png", "extending_tool_panel.png"),
+            mon_label="Add a new synchrotron/lab loader (1 small file) or plug in custom analysis tools — no core edits!",
+            text="Not on the map, or running a home-lab ARPES system? You can add your own custom file loader in one tiny Python file, or plug your own analysis tools straight into the toolbar — without touching the core code!",
+            subtitle="Not on the map? Add a custom lab loader (1 small file) or your own analysis tools — no core edits needed!",
         ),
 
-        # 4. Centerpiece — How an AI Agent does Raw Data -> Publication Figure!
+        # 4. Clear Tool Bar Structure: Basic vs Advanced vs Figure
         Line(
-            scene="monitor", speaker="user", pose="panic",
-            callout="HOW DOES THE AI AGENT DO THIS END-TO-END?!",
-            images=("assistant_button.png", "assistant_setup.png"),
-            mon_label="Step A: Click 'AI assistant...' -> Pick Data (read-only) & Results Folders + Guardrails",
-            text="Okay, that's super clear! Now show me the magic: how do I let an AI agent take my raw data all the way to a publication figure — safely?!",
-            subtitle="Alex: How do I let an AI agent go from raw data to a publication figure safely?!",
-        ),
-        Line(
-            scene="monitor", speaker="sci", pose="point",
-            callout="AI STEP 1 · SET FOLDERS, RULES & COPY THE PROMPT",
-            images=("assistant_setup.png",),
-            mon_label="1. Data folder (read-only) & Results folder   2. Tick rules   3. Copy the prompt and start",
-            text="Click AI assistant at the top of the tool panel. Pick your read-only data folder and a results folder, tick your guardrails — like ask before physical parameters or hide sample identity — describe your goal in plain words, and click Copy the prompt and start!",
-            subtitle="AI Step 1: Pick Data (read-only) & Results folders, tick guardrails, type your request & Copy prompt.",
-        ),
-        Line(
-            scene="monitor", speaker="sci", pose="point",
-            callout="AI STEP 2 · PASTE IN YOUR AI APP & WATCH IT RUN LIVE",
-            images=("assistant_running.png", "agent_fermi_fit.png"),
-            mon_label="Live step log (check marks) + Pause button · Calls documented API.md functions locally!",
-            text="Paste that prompt into Claude Desktop, Claude Code, or any MCP agent. Your raw files stay on your computer! The agent reads API dot md and calls ARPES viewer's own functions — Fermi fit, k-conversion, BZ overlay — while you watch every step live and can hit Pause anytime!",
-            subtitle="AI Step 2: Paste into Claude/MCP app -> runs locally via API.md -> watch live check marks & Pause anytime!",
-        ),
-        Line(
-            scene="monitor", speaker="user", pose="celebrate",
-            callout="AI STEP 3 · REPRODUCIBLE PUBLICATION FIGURE DELIVERED!",
-            images=("agent_isoenergy_example.png", "agent_figure.png"),
-            mon_label="Every derived dataset stays in the main list + finished figure saved in Results folder",
-            text="Awesome! Every intermediate step stays in the dataset list so nothing is overwritten, the finished publication figure lands in my results folder, and every number is 100 percent reproducible by hand!",
-            subtitle="AI Step 3: Intermediate datasets preserved + publication figure saved in Results — 100% reproducible!",
+            scene="toolbar_map", speaker="sci", pose="point",
+            callout="THREE CLEAR TOOL TABS: BASIC · ADVANCED · FIGURE",
+            mon_label="Clear separation of roles from raw data cleanup to manuscript layout",
+            text="Everything in the toolbar is split cleanly into three tabs: Basic cleans your data and maps angles to k-space; Advanced handles derivatives, fits, and 3D views; and Figure brings in DFT bands, 3D Brillouin zones, and the Figure Composer.",
+            subtitle="3 clear tabs: Basic (clean, k-space, 2D BZ) · Advanced (fits, 3D views) · Figure (3D BZ, DFT, Composer).",
         ),
 
-        # 5. Outro — Two-Track Cheat Sheet
+        # 5. Highlight: 2D BZ (Cut <-> k-space) & 3D BZ (pinpointing kz!)
+        Line(
+            scene="monitor", speaker="sci", pose="point",
+            callout="BRILLOUIN ZONE · 2D CUT-TO-k MAPPING & 3D kz POSITIONING",
+            images=("cut_k_line.png", "crystal_zone.png"),
+            mon_label="Left: Exact 2D BZ line for any cut in k-space  |  Right: 3D BZ to pinpoint your kz plane",
+            text="A standout feature is the Brillouin-zone toolkit! In 2D, you overlay the exact Brillouin zone and see precisely which k-space line every energy-angle cut slices through. In 3D, you inspect the full 3D Brillouin zone from your crystal structure to pinpoint the exact kz plane of your photon-energy scan!",
+            subtitle="BZ Toolkit: map every cut onto its exact 2D BZ k-line (left) and pinpoint kz planes inside the 3D BZ (right)!",
+        ),
+
+        # 6. How Demo Panels (a) and (c) Are Made (Advanced -> 3D Views!)
+        Line(
+            scene="monitor", speaker="sci", pose="point",
+            callout="HOW PANELS (a) & (c) ARE MADE · ADVANCED 3D VIEWS",
+            images=("volume_view.png", "stacked_slices.png"),
+            mon_label="Advanced -> 3D Volume View (notched cube = panel a) & Stacked Slices (contours = panel c)",
+            text="Now, how do we make panels a and c of the demo figure? From your k-converted 3D map, open the 3D views in the Advanced tab: carve a cutaway notch in the 3D volume viewer to get panel a, and switch to Stacked Slices to generate the stacked constant-energy contours of panel c!",
+            subtitle="Panels (a) & (c): in Advanced -> 3D Views, carve the notched Fermi cube (a) and export Stacked Slices (c)!",
+        ),
+
+        # 7. How Demo Panel (b) & Final Figure Are Made (Figure Tab!)
+        Line(
+            scene="monitor", speaker="sci", pose="point",
+            callout="HOW PANEL (b) & THE FINAL FIGURE ARE MADE · FIGURE TAB",
+            images=("bands_compare.png", "composer_colour_bar.png"),
+            mon_label="Figure Tab -> Calculated Bands (fit Z & shift = panel b) -> Figure Composer (PNG / PDF / SVG)",
+            text="For panel b, open Calculated bands in the Figure tab, load your Wannier or DFT calculation, and let ARPES viewer fit the band renormalization Z and energy shift onto your data. Then send panels a, b, and c to the Figure Composer to align labels, unify color bars, and export publication-ready PDF or PNG!",
+            subtitle="Panel (b) & Final Figure: fit DFT/Wannier bands (b), then arrange (a, b, c) in Figure Composer -> PDF/PNG/SVG!",
+        ),
+
+        # 8. AI Agent Animation Step 1 — Choose Model Size & Generate Prompt
+        Line(
+            scene="ai_tier", speaker="sci", pose="point",
+            callout="AI AGENT STEP 1 · PICK MODEL SIZE & GENERATE PROMPT",
+            mon_label="Tailored prompt & toolset for Frontier, Small (7B-14B), or Nano (3B-4B) local models!",
+            text="Want an AI agent to run this for you? Click AI assistant, pick your read-only data folder and results folder, and choose your model size — Frontier, Small 7B to 14B, or even a Nano 3B local model! ARPES viewer tailors the tool list and generates the exact prompt to copy.",
+            subtitle="AI Step 1: Pick model tier (Frontier / Small 7B-14B / Nano 3B-4B) -> tailored prompt generated & copied!",
+        ),
+
+        # 9. AI Agent Animation Step 2 — Paste into Your AI App & Test Connection
+        Line(
+            scene="ai_connect", speaker="sci", pose="point",
+            callout="AI AGENT STEP 2 · PASTE IN YOUR AI APP & TEST CONNECTION",
+            mon_label="Paste prompt into Claude / MCP / local AI -> Handshake test passes -> Status light turns GREEN!",
+            text="Next, paste that prompt into your own AI app — like Claude Desktop, Claude Code, or a local MCP client. The agent runs a quick connection test against your local viewer; once the status light turns green and your datasets are listed, you're ready to analyze — with all raw data staying on your computer!",
+            subtitle="AI Step 2: Paste into your AI app -> connection test passes (green light!) -> raw data stays 100% local!",
+        ),
+
+        # 10. AI Agent Animation Step 3 — Multi-Turn Chat -> Experiment Update / Figure!
+        Line(
+            scene="ai_chat", speaker="user", pose="celebrate",
+            callout="AI AGENT STEP 3 · CHAT ITERATIVELY -> UPDATE OR FIGURE!",
+            mon_label="Multi-turn conversation with your agent -> Live processing + Pause anytime -> Figure & Update!",
+            text="Then I just chat back and forth with the agent! It fits the Fermi edge, checks Γ and the Brillouin zone with me, refines the energy slices as we talk, and exports both a clean experiment update and a publication-ready figure right into my results folder!",
+            subtitle="AI Step 3: Chat iteratively with your agent -> confirm parameters -> generate Experiment Update & Figure!",
+        ),
+
+        # 11. Outro
         Line(
             scene="outro", speaker="sci", pose="celebrate",
-            callout="ARPES VIEWER · BY HAND OR AI-ASSISTED",
-            text="Whether you craft every panel by hand or team up with an AI agent, ARPES viewer takes you cleanly from synchrotron files to publication figures. Happy analyzing!",
-            subtitle="Two smooth paths: By Hand (Load -> k-Space -> DFT & 3D -> Composer) or AI Agent (Setup -> Paste -> Watch & Verify)!",
+            callout="ARPES VIEWER · EXTENSIBLE, BZ-READY & AI-POWERED",
+            text="Open to any lab, built around crystal Brillouin zones and 3D publication figures, and ready to team up with any AI model from Nano to Frontier. Happy analyzing with ARPES viewer!",
+            subtitle="Extend with custom loaders/tools · Master 2D/3D BZ & 3D figures · Chat with any AI model (Nano -> Frontier)!",
             pause_after=1.4,
         ),
     ],
     "fr": [
         Line(
             scene="monitor", speaker="user", pose="panic",
-            callout="DES DONNÉES BRUTES À CETTE FIGURE DE PUBLICATION ?",
+            callout="DES FICHIERS BRUTS À CETTE FIGURE DE PUBLICATION ?",
             images=("example_figure_1.png",),
-            mon_label="Objectif démo : Cube de Fermi 3D (a), Contours mesurés vs DFT (b), Coupes empilées (c)",
-            text="Waouh ! Regarde cette figure d'article : un cube de surface de Fermi 3D, des contours mesurés comparés à la DFT, et des tranches empilées ! Comment transformer mes fichiers bruts en une figure pareille ?!",
-            subtitle="Alex : Regarde cette figure publiable ! Comment passer de mes données brutes à ÇA ?!",
+            mon_label="Figure démo : Cube 3D entaillé (a) · Mesuré vs DFT (b) · Tranches empilées (c)",
+            text="Waouh ! Regarde cette figure d'article : un cube de Fermi 3D entaillé en panneau a, des contours mesurés comparés à la DFT en panneau b, et des tranches empilées en panneau c ! Comment construire tout ça depuis mes fichiers bruts ?!",
+            subtitle="Alex : Cube 3D (a), mesuré vs DFT (b), tranches empilées (c) — comment bâtir ÇA depuis mes fichiers bruts ?!",
         ),
         Line(
             scene="monitor", speaker="sci", pose="point",
-            callout="ARPES VIEWER · À LA MAIN OU AVEC UN AGENT IA",
+            callout="ARPES VIEWER · À LA MAIN OU AVEC VOTRE AGENT IA",
             images=("example_figure_1.png",),
             mon_label="Installation :  pip install arpes-viewer   (Python 3.9+, open-source)",
-            text="Avec ARPES viewer ! Un simple pip install arpes-viewer suffit. Tu peux construire cette figure étape par étape à la main — ou laisser un agent IA piloter toute la chaîne sous tes yeux !",
-            subtitle="Dr Soleil : Avec ARPES viewer ! Construis-la étape par étape — ou laisse un agent IA la piloter en direct !",
+            text="Avec ARPES viewer ! Installe-le avec pip install arpes-viewer. Voyons comment les onglets Basic, Advanced et Figure créent chaque panneau — et comment ton propre agent IA peut tout piloter au fil d'une vraie conversation !",
+            subtitle="Dr Soleil : Voyons comment Basic, Advanced et Figure créent chaque panneau — ou laisse ton agent IA le faire !",
         ),
         Line(
             scene="europe_map", speaker="sci", pose="point",
-            callout="COMPATIBLE AVEC LES SYNCHROTRONS EUROPÉENS (+ ALS)",
-            mon_label="Lecture native des formats de ligne — aucune conversion manuelle",
-            text="D'abord, quel que soit ton synchrotron, ARPES viewer lit tes fichiers nativement : partout en Europe — SOLEIL, Diamond, ALBA, MAX IV, BESSY, Elettra, SOLARIS et ASTRID2 — ainsi qu'ALS aux États-Unis !",
-            subtitle="Lecture native sur les grands synchrotrons européens (SOLEIL, Diamond, ALBA, MAX IV, BESSY, Elettra, SOLARIS, ASTRID2) + ALS !",
+            callout="LECTURE NATIVE SUR LES SYNCHROTRONS EUROPÉENS (+ ALS)",
+            mon_label="Chargeurs natifs intégrés — ouvrez directement votre dossier de temps de faisceau",
+            text="D'abord, ARPES viewer lit nativement les données des grands synchrotrons européens — Soleil, Diamond, Alba, Max Quatre, Bessy Deux, Elettra, Solaris et Astrid Deux — plus A L S aux États-Unis !",
+            subtitle="Lecture native en Europe (SOLEIL, Diamond, ALBA, MAX IV, BESSY II, Elettra, SOLARIS, ASTRID2) + ALS (USA) !",
         ),
         Line(
             scene="monitor", speaker="sci", pose="point",
-            callout="ÉTAPE 1 · CHARGER ET CONVERTIR EN ESPACE k",
-            images=("main_window_advanced.png", "map_k_contour.png"),
-            mon_label="Panneau principal (jeux de données)  ->  Carte de Fermi convertie en espace k",
-            text="Voici comment bâtir cette figure en trois grandes étapes. Étape une : charge ton dossier, retire la grille et ajuste le niveau de Fermi si besoin, puis convertis ta carte en espace k.",
-            subtitle="Étape 1 : Charger les données -> nettoyer (dégrillage & Fermi) -> convertir la carte en espace k.",
+            callout="OUVERT ET EXTENSIBLE · AJOUTEZ VOS LOADERS ET OUTILS !",
+            images=("extending_loader_flow.png", "extending_tool_panel.png"),
+            mon_label="Ajoutez un chargeur pour votre labo (1 petit fichier) ou vos propres outils sans toucher au cœur !",
+            text="Votre ligne n'est pas sur la carte, ou vous avez un montage ARPES de laboratoire ? Vous pouvez ajouter votre propre chargeur de fichiers en un seul petit script Python, ou intégrer vos propres outils d'analyse directement dans la barre d'outils !",
+            subtitle="Pas sur la carte ? Ajoutez un loader pour votre labo (1 petit fichier) ou vos propres outils d'analyse !",
+        ),
+        Line(
+            scene="toolbar_map", speaker="sci", pose="point",
+            callout="TROIS ONGLETS CLAIRS : BASIC · ADVANCED · FIGURE",
+            mon_label="Une séparation nette du nettoyage brut jusqu'à la mise en page publication",
+            text="La barre d'outils est divisée clairement en trois onglets : Basic nettoie les données et convertit en espace k ; Advanced gère dérivées, fits et vues 3D ; et Figure réunit bandes DFT, zones de Brillouin 3D et le Compositeur de figures.",
+            subtitle="3 onglets clairs : Basic (nettoyage, k, BZ 2D) · Advanced (fits, vues 3D) · Figure (BZ 3D, DFT, Compositeur).",
         ),
         Line(
             scene="monitor", speaker="sci", pose="point",
-            callout="ÉTAPE 2 · COMPARER À LA THÉORIE ET VUES 3D",
-            images=("bands_compare.png", "volume_view.png"),
-            mon_label="Bandes calculées (Wannier90 / VASP / QE : fit Z & décalage)  +  Cube 3D",
-            text="Étape deux : ouvre ton calcul DFT ou Wannier dans Calculated bands. Le logiciel ajuste le facteur Z et le décalage énergétique sur ta coupe, superpose les contours orbitaux et génère le cube 3D et les coupes empilées !",
-            subtitle="Étape 2 : Ajuster les bandes DFT/Wannier (Z & décalage) + générer le cube 3D et les contours empilés.",
+            callout="ZONE DE BRILLOUIN · COUPE EN BZ 2D ET POSITION kz EN BZ 3D",
+            images=("cut_k_line.png", "crystal_zone.png"),
+            mon_label="Gauche : Trajectoire exacte d'une coupe dans la BZ 2D  |  Droite : Position kz dans la BZ 3D",
+            text="Point fort du logiciel : les outils de zone de Brillouin ! En 2D, tu superposes la zone exacte et vois sur quelle ligne k passe chaque coupe énergie-angle. En 3D, tu affiches la zone de Brillouin complète du cristal pour repérer exactement ton plan kz en énergie de photon !",
+            subtitle="Outils BZ : situe chaque coupe dans la BZ 2D (gauche) et identifie exactement ton plan kz dans la BZ 3D (droite) !",
         ),
         Line(
             scene="monitor", speaker="sci", pose="point",
-            callout="ÉTAPE 3 · METTRE EN PAGE DANS LE FIGURE COMPOSER",
-            images=("composer_colour_bar.png", "example_figure_1.png"),
-            mon_label="Figure Composer (mise en page, barres de couleur)  ->  PNG / PDF / SVG + .afig",
-            text="Étape trois : ouvre le Figure Composer ! Dispose les panneaux a, b et c comme une page de manuscrit, unifie barres de couleur et légendes, exporte en PNG, PDF ou SVG, et sauve ton projet point-afig lié aux données brutes.",
-            subtitle="Étape 3 : Disposer les panneaux (a, b, c) dans Figure Composer -> exporter PNG / PDF / SVG et .afig.",
+            callout="COMMENT CRÉER LES PANNEAUX (a) ET (c) · VUES 3D (ADVANCED)",
+            images=("volume_view.png", "stacked_slices.png"),
+            mon_label="Advanced -> Vue volumique 3D (cube entaillé = panneau a) & Stacked Slices (panneau c)",
+            text="Comment créer les panneaux a et c de la figure démo ? Depuis ta carte 3D en espace k, ouvre les vues 3D dans l'onglet Advanced : découpe une entaille dans le cube volumique 3D pour obtenir le panneau a, puis passe en Stacked Slices pour les contours empilés du panneau c !",
+            subtitle="Panneaux (a) & (c) : dans Advanced -> Vues 3D, entaille le cube 3D (a) et génère les Stacked Slices (c) !",
         ),
         Line(
             scene="monitor", speaker="sci", pose="point",
-            callout="ET AUSSI : COURBURE, FITS MDC/EDC, DICHROÏSME & SPEM",
-            images=("mdc_fit_panel.png", "spatial_scan.png"),
-            mon_label="Outils complémentaires : courbure 2D, fits MDC/EDC & self-énergie, nano-ARPES SPEM",
-            text="Bien sûr, dès que tu as besoin d'analyses avancées — courbure 2D, fits MDC et EDC, dichroïsme ou cartes SPEM nano-ARPES — tout est accessible en un clic.",
-            subtitle="Besoin d'aller plus loin ? Courbure 2D, fits MDC/EDC, dichroïsme et nano-ARPES SPEM sont en un clic.",
+            callout="COMMENT CRÉER LE PANNEAU (b) ET LA FIGURE FINALE · FIGURE",
+            images=("bands_compare.png", "composer_colour_bar.png"),
+            mon_label="Figure -> Calculated Bands (fit Z & décalage = panneau b) -> Figure Composer (PDF / PNG / SVG)",
+            text="Pour le panneau b, ouvre Calculated bands dans l'onglet Figure, charge ton calcul Wannier ou DFT, et laisse ARPES viewer ajuster le facteur Z et le décalage énergétique. Puis envoie a, b et c au Figure Composer pour unifier légendes et barres de couleur et exporter en PDF ou PNG !",
+            subtitle="Panneau (b) & Figure finale : fit DFT/Wannier (b), puis mise en page (a, b, c) dans Figure Composer -> PDF/PNG !",
         ),
         Line(
-            scene="monitor", speaker="user", pose="panic",
-            callout="COMMENT L'AGENT IA FAIT-IL TOUT DE A À Z ?!",
-            images=("assistant_button.png", "assistant_setup.png"),
-            mon_label="Étape A : Cliquer 'AI assistant...' -> Dossiers Data (lecture seule) & Results + règles",
-            text="Super clair ! Maintenant montre-moi la magie : comment laisser un agent IA transformer mes données brutes en figure publiable, en toute sécurité ?!",
-            subtitle="Alex : Comment laisser un agent IA passer des données brutes à la figure publiable en sécurité ?!",
+            scene="ai_tier", speaker="sci", pose="point",
+            callout="AGENT IA ÉTAPE 1 · CHOISIR LA TAILLE DU MODÈLE ET LE PROMPT",
+            mon_label="Prompt et outils adaptés : Frontier, Small (7B-14B) ou Nano (3B-4B) local !",
+            text="Envie qu'un agent IA pilote tout ça ? Clique sur AI assistant, choisis ton dossier de données en lecture seule et ton dossier résultats, puis sélectionne la taille de ton modèle — Frontier, Small 7 à 14 milliards, ou même un modèle local Nano ! Le logiciel génère aussitôt le prompt adapté à copier.",
+            subtitle="IA Étape 1 : Choisis la taille du modèle (Frontier / Small 7B-14B / Nano 3B-4B) -> prompt adapté généré et copié !",
         ),
         Line(
-            scene="monitor", speaker="sci", pose="point",
-            callout="IA ÉTAPE 1 · DOSSIERS, GARDE-FOUS ET PROMPT",
-            images=("assistant_setup.png",),
-            mon_label="1. Data (lecture seule) & Results   2. Cocher les règles   3. Copy the prompt and start",
-            text="Clique sur AI assistant en haut du panneau. Choisis ton dossier de données en lecture seule et un dossier résultats, coche tes garde-fous — comme demander avant chaque paramètre physique ou masquer le nom de l'échantillon — décris ton besoin et clique sur Copy the prompt and start !",
-            subtitle="IA Étape 1 : Dossiers Data (lecture seule) & Results, garde-fous, demande en clair -> Copy prompt.",
+            scene="ai_connect", speaker="sci", pose="point",
+            callout="AGENT IA ÉTAPE 2 · COLLER DANS VOTRE IA ET TESTER LE LIEN",
+            mon_label="Coller dans Claude / MCP / IA locale -> Test de connexion réussi -> Voyant VERT !",
+            text="Ensuite, colle ce prompt dans ton propre client IA — Claude Desktop, Claude Code ou un agent MCP local. L'agent lance un test de connexion avec le logiciel : dès que le voyant passe au vert et que tes fichiers apparaissent, tout est prêt — tes données brutes restant sur ton PC !",
+            subtitle="IA Étape 2 : Colle dans ton appli IA -> test de connexion validé (voyant vert !) -> données 100 % locales !",
         ),
         Line(
-            scene="monitor", speaker="sci", pose="point",
-            callout="IA ÉTAPE 2 · COLLER DANS L'APPLI IA ET SUIVRE EN DIRECT",
-            images=("assistant_running.png", "agent_fermi_fit.png"),
-            mon_label="Suivi pas à pas (coches vertes) + bouton Pause · Appels locaux via API.md !",
-            text="Colle ce prompt dans Claude Desktop, Claude Code ou un client MCP. Tes données brutes restent sur ton ordinateur ! L'agent lit API point md et appelle les fonctions officielles d'ARPES viewer — niveau de Fermi, conversion k, zone de Brillouin — pendant que tu surveilles chaque étape avec le bouton Pause !",
-            subtitle="IA Étape 2 : Coller dans Claude/MCP -> exécution locale via API.md -> suivi en direct + bouton Pause !",
-        ),
-        Line(
-            scene="monitor", speaker="user", pose="celebrate",
-            callout="IA ÉTAPE 3 · FIGURE PUBLIABLE ET 100 % REPRODUCTIBLE !",
-            images=("agent_isoenergy_example.png", "agent_figure.png"),
-            mon_label="Tous les résultats intermédiaires conservés + figure finale dans le dossier Results",
-            text="Génial ! Chaque étape intermédiaire reste dans la liste sans rien écraser, la figure finale arrive dans mon dossier résultats, et chaque chiffre reste cent pour cent reproductible à la main !",
-            subtitle="IA Étape 3 : Étapes intermédiaires conservées + figure finale dans Results — 100 % reproductible !",
+            scene="ai_chat", speaker="user", pose="celebrate",
+            callout="AGENT IA ÉTAPE 3 · DIALOGUER -> COMPTE-RENDU OU FIGURE !",
+            mon_label="Dialogue multi-tours avec votre agent -> Traitement en direct + Pause -> Figure & Update !",
+            text="Ensuite je discute simplement avec l'agent ! Il ajuste le niveau de Fermi, valide Gamma et la zone de Brillouin avec moi, affine les tranches au fil de nos échanges, et génère un compte-rendu d'expérience complet ainsi que ma figure publiable dans le dossier résultats !",
+            subtitle="IA Étape 3 : Dialogue pas à pas avec l'agent -> valide les paramètres -> génère ton Update et ta Figure !",
         ),
         Line(
             scene="outro", speaker="sci", pose="celebrate",
-            callout="ARPES VIEWER · À LA MAIN OU ASSISTÉ PAR IA",
-            text="Que tu construises chaque panneau à la main ou avec un agent IA, ARPES viewer t'accompagne proprement des fichiers synchrotron jusqu'à la publication. Bonne analyse !",
-            subtitle="Deux voies fluides : À la main (Charger -> k -> DFT & 3D -> Composer) ou Agent IA (Configurer -> Coller -> Vérifier) !",
+            callout="ARPES VIEWER · EXTENSIBLE, EXPERT BZ ET ASSISTÉ PAR IA",
+            text="Extensible à tout laboratoire, pensé pour les zones de Brillouin 2D et 3D et les figures de publication, et compatible avec tout modèle IA du Nano au Frontier. Bonne analyse avec ARPES viewer !",
+            subtitle="Loaders/outils sur mesure · BZ 2D/3D & figures 3D · Dialogue avec tout agent IA (Nano -> Frontier) !",
             pause_after=1.4,
         ),
     ],
-}
-
-OUTRO_CARDS = {
-    "en": {
-        "left_title": "Path A · By Hand (Step by Step)",
-        "left_steps": [
-            ("1", "Load raw files (Europe + ALS)", "Native beamline readers, degrid & Fermi-edge fit"),
-            ("2", "Convert to momentum (kx, ky, kz)", "Overlay Brillouin zone & inspect linked views"),
-            ("3", "Compare DFT & grab 3D views", "Fit Z & energy shift, notched cube & stacked slices"),
-            ("4", "Polish in Figure Composer", "Layout (a, b, c), colorbars -> PNG / PDF / SVG / .afig"),
-        ],
-        "right_title": "Path B · With AI Agent (Local & Safe)",
-        "right_steps": [
-            ("1", "Click 'AI assistant...' button", "Choose Data folder (read-only) & Results folder"),
-            ("2", "Tick guardrails & type request", "Ask before physical params, hide sample ID if needed"),
-            ("3", "Copy prompt -> Paste in AI app", "Agent calls API.md functions locally on your PC"),
-            ("4", "Watch live, Pause & Verify", "Every step logged; finished figure saved in Results!"),
-        ],
-    },
-    "fr": {
-        "left_title": "Voie A · À la main (Pas à pas)",
-        "left_steps": [
-            ("1", "Charger les fichiers (Europe + ALS)", "Lecture native, dégrillage & ajustement Fermi"),
-            ("2", "Convertir en impulsion (kx, ky, kz)", "Superposer la Zone de Brillouin & explorer"),
-            ("3", "Comparer DFT & vues 3D", "Fit Z & décalage, cube 3D et tranches empilées"),
-            ("4", "Finaliser dans Figure Composer", "Mise en page (a, b, c) -> PNG / PDF / SVG / .afig"),
-        ],
-        "right_title": "Voie B · Avec Agent IA (Local & Sûr)",
-        "right_steps": [
-            ("1", "Cliquer sur 'AI assistant...'", "Dossier Data (lecture seule) & dossier Results"),
-            ("2", "Cocher les garde-fous & demander", "Validation des paramètres, anonymisation si voulu"),
-            ("3", "Copier le prompt -> Appli IA", "L'agent appelle API.md en local sur votre PC"),
-            ("4", "Suivre en direct, Pause & Vérifier", "Journal complet ; figure finale dans Results !"),
-        ],
-    },
 }
 
 
@@ -578,7 +551,7 @@ def build_studio_bg(grain: Image.Image) -> Image.Image:
     d.rectangle((42, 140, 226, 340), fill=(246, 248, 252, 255), outline=(72, 84, 102, 255), width=4)
     d.rectangle((56, 156, 212, 204), fill=(176, 86, 44, 255))
     d.text((134, 180), "ARPES", font=load_font(22), fill=(255, 255, 255, 255), anchor="mm")
-    d.text((134, 240), "k-space & BZ", font=load_font(16, False), fill=(40, 50, 66, 255), anchor="mm")
+    d.text((134, 240), "2D / 3D BZ", font=load_font(16, False), fill=(40, 50, 66, 255), anchor="mm")
     d.text((134, 272), "DFT & AI", font=load_font(16, False), fill=(40, 50, 66, 255), anchor="mm")
     d.text((134, 304), "Figures", font=load_font(18, True), fill=(176, 86, 44, 255), anchor="mm")
     d.rectangle((430, 790, 1760, 880), fill=(142, 102, 66, 255), outline=(66, 44, 26, 255), width=4)
@@ -594,100 +567,74 @@ def build_office_bg(grain: Image.Image) -> Image.Image:
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# South Park Construction-Paper Map of Europe with Animated Glowing Synchrotron Pins!
+# Custom Visual Scenes: Europe Map, Tool Bar Architecture, Animated AI Agent (Tier -> Connect -> Multi-Turn Chat)
 # ---------------------------------------------------------------------------------------------------------------------
 
+MON_RECT = (510, 112, 1160, 676)
+SCREEN_RECT = (530, 132, 1120, 620)
+SW, SH = SCREEN_RECT[2], SCREEN_RECT[3]
+
+
 EUROPE_BEAMLINES = [
-    # (px, py on 1120x620 map, name, beamlines, label_offset_dx, label_offset_dy, delay_s)
     (430, 345, "SOLEIL", "ANTARES · CASSIOPEE", -165, 18, 0.3),
-    (365, 270, "Diamond", "I05 · I05-1", -155, -24, 1.2),
-    (395, 475, "ALBA", "LOREA", -125, 12, 2.1),
-    (605, 180, "MAX IV", "Bloch", 22, -26, 3.0),
-    (615, 275, "BESSY II", "One Cube · Square", 22, -16, 3.9),
-    (620, 415, "Elettra", "APE", 22, 10, 4.8),
-    (730, 330, "SOLARIS", "URANOS", 22, -14, 5.7),
-    (550, 210, "ASTRID2", "SGM4", -148, -28, 6.6),
+    (365, 270, "Diamond", "I05 · I05-1", -155, -24, 1.1),
+    (395, 475, "ALBA", "LOREA", -125, 12, 1.9),
+    (605, 180, "MAX IV", "Bloch", 22, -26, 2.7),
+    (615, 275, "BESSY II", "One Cube · Square", 22, -16, 3.5),
+    (620, 415, "Elettra", "APE", 22, 10, 4.3),
+    (730, 330, "SOLARIS", "URANOS", 22, -14, 5.1),
+    (550, 210, "ASTRID2", "SGM4", -148, -28, 5.9),
 ]
 
 
 def build_europe_map_base(lang: str) -> Image.Image:
-    """Stylized South Park construction-paper map of Europe (1120x620)."""
-    sw, sh = 1120, 620
-    im = Image.new("RGB", (sw, sh), (144, 196, 228))  # soft ocean blue
+    im = Image.new("RGB", (SW, SH), (144, 196, 228))
     d = ImageDraw.Draw(im)
-
-    # Subtle wave lines on ocean
-    for wy in range(45, sh, 75):
-        for wx in range(30, sw - 60, 180):
+    for wy in range(45, SH, 75):
+        for wx in range(30, SW - 60, 180):
             d.arc((wx, wy, wx + 55, wy + 18), 10, 170, fill=(122, 178, 214), width=2)
+    land, land_alt, coast = (166, 206, 134), (154, 196, 124), (58, 86, 54)
 
-    land = (166, 206, 134)
-    land_alt = (154, 196, 124)
-    coast = (58, 86, 54)
-
-    # Helper for land polygon with paper shadow
     def land_poly(pts, fill=land):
-        sh_pts = [(x + 4, y + 5) for x, y in pts]
-        d.polygon(sh_pts, fill=(104, 152, 184))
+        d.polygon([(x + 4, y + 5) for x, y in pts], fill=(104, 152, 184))
         d.polygon(pts, fill=fill, outline=coast)
         d.line(pts + [pts[0]], fill=coast, width=3)
 
-    # Iberian Peninsula (Spain + Portugal)
     land_poly([(245, 455), (370, 430), (430, 455), (410, 515), (345, 558), (260, 550), (240, 500)], land_alt)
-    # France + Benelux + Central Europe + Poland + Balkans landmass
     land_poly([
         (360, 340), (430, 305), (505, 290), (545, 240), (630, 235), (725, 240),
         (830, 255), (890, 345), (850, 430), (775, 480), (720, 450), (655, 415),
         (600, 395), (520, 405), (470, 440), (415, 448), (370, 425), (345, 378),
     ], land)
-    # Italy (boot)
-    land_poly([
-        (560, 400), (625, 405), (670, 470), (710, 520), (685, 555),
-        (650, 535), (630, 485), (575, 440),
-    ], land_alt)
-    # UK & Ireland
+    land_poly([(560, 400), (625, 405), (670, 470), (710, 520), (685, 555), (650, 535), (630, 485), (575, 440)], land_alt)
     land_poly([(325, 200), (375, 205), (400, 265), (390, 300), (320, 302), (312, 255)], land_alt)
     land_poly([(255, 235), (300, 235), (296, 285), (255, 282)], land)
-    # Denmark (Jutland)
     land_poly([(530, 195), (566, 192), (572, 242), (536, 242)], land_alt)
-    # Scandinavia (Norway + Sweden + Finland)
-    land_poly([
-        (525, 130), (585, 55), (670, 35), (755, 65), (785, 145),
-        (730, 190), (685, 165), (640, 205), (588, 205), (555, 165),
-    ], land)
+    land_poly([(525, 130), (585, 55), (670, 35), (755, 65), (785, 145), (730, 190), (685, 165), (640, 205), (588, 205), (555, 165)], land)
 
-    # Map title pill
     title = "European ARPES Synchrotrons" if lang == "en" else "Synchrotrons ARPES en Europe"
     d.rounded_rectangle((22, 18, 430, 68), radius=10, fill=(22, 54, 95), outline=(255, 255, 255), width=3)
     d.text((226, 43), title, font=load_font(23, True), fill=(255, 255, 255), anchor="mm")
 
-    # Trans-Atlantic USA inset badge on bottom-left
     d.rounded_rectangle((22, 518, 300, 598), radius=12, fill=(252, 250, 242), outline=(47, 109, 179), width=3)
     d.text((161, 542), "←  USA · Berkeley", font=load_font(19, True), fill=(47, 109, 179), anchor="mm")
     d.text((161, 572), "ALS · MAESTRO", font=load_font(20, True), fill=(22, 54, 95), anchor="mm")
-
     return im
 
 
 def render_europe_map_frame(base_map: Image.Image, t_local: float) -> Image.Image:
     im = base_map.copy()
     d = ImageDraw.Draw(im)
-    f_name = load_font(18, True)
-    f_sub = load_font(14, False)
-
+    f_name, f_sub = load_font(18, True), load_font(14, False)
     for px, py, name, sub, dx, dy, delay in EUROPE_BEAMLINES:
         if t_local < delay:
             continue
         age = t_local - delay
-        # Pop-in pulse ring
         if age < 0.7:
             r_pulse = int(10 + age * 46)
-            d.ellipse((px - r_pulse, py - r_pulse, px + r_pulse, py + r_pulse),
-                      outline=(228, 62, 52), width=3)
-        # Connector line to label
+            d.ellipse((px - r_pulse, py - r_pulse, px + r_pulse, py + r_pulse), outline=(228, 62, 52), width=3)
         lx, ly = px + dx, py + dy
         d.line((px, py, lx + (70 if dx < 0 else 0), ly + 18), fill=(28, 36, 48), width=2)
-        # Label pill
         bw = max(d.textbbox((0, 0), name, font=f_name)[2], d.textbbox((0, 0), sub, font=f_sub)[2]) + 18
         d.rounded_rectangle((lx + 2, ly + 3, lx + bw + 2, ly + 43), radius=7, fill=(40, 56, 74))
         is_soleil = name == "SOLEIL"
@@ -697,26 +644,307 @@ def render_europe_map_frame(base_map: Image.Image, t_local: float) -> Image.Imag
         d.rounded_rectangle((lx, ly, lx + bw, ly + 40), radius=7, fill=bg, outline=(22, 54, 95), width=2)
         d.text((lx + 9, ly + 4), name, font=f_name, fill=fg)
         d.text((lx + 9, ly + 22), sub, font=f_sub, fill=fg2)
-        # Pin dot
         col = (244, 196, 40) if is_soleil else (224, 54, 46)
         d.ellipse((px - 9, py - 9, px + 9, py + 9), fill=col, outline=(255, 255, 255), width=3)
-
     return im
 
 
-# ---------------------------------------------------------------------------------------------------------------------
-# Overlays: Top Banner, Monitor, Dual Images, Two-Track Outro
-# ---------------------------------------------------------------------------------------------------------------------
+def render_toolbar_map(lang: str) -> Image.Image:
+    """Clean 3-tab toolbar architecture card (Basic / Advanced / Figure)."""
+    im = Image.new("RGB", (SW, SH), (246, 249, 253))
+    d = ImageDraw.Draw(im)
+    cols = (
+        [
+            ("1. Basic Tab", "Clean & Convert to k-Space", (47, 109, 179), [
+                "Degrid detector lines (first!)",
+                "Fermi-edge & FS calibration",
+                "Background subtraction",
+                "Cut / Map / kz -> k-space",
+                "2D Brillouin zone overlay",
+            ]),
+            ("2. Advanced Tab", "Enhance, Fit & 3D Views", (38, 136, 98), [
+                "2D curvature & 2nd derivatives",
+                "MDC / EDC fits & self-energy",
+                "Dichroism & cut arithmetic",
+                "3D Volume View -> Panel (a)",
+                "Stacked Slices -> Panel (c)",
+            ]),
+            ("3. Figure Tab", "3D BZ, Theory & Publish", (176, 86, 44), [
+                "Crystal structure & 3D BZ",
+                "Pinpoint kz plane in 3D BZ",
+                "DFT / Wannier bands -> Panel (b)",
+                "Tight-binding band fitting",
+                "Figure Composer -> PDF/PNG/SVG",
+            ]),
+        ]
+        if lang == "en"
+        else [
+            ("1. Onglet Basic", "Nettoyer & Espace k", (47, 109, 179), [
+                "Dégrillage détecteur d'abord",
+                "Calibration niveau de Fermi",
+                "Soustraction de fond continu",
+                "Coupes / Cartes / kz -> k",
+                "Superposition BZ 2D",
+            ]),
+            ("2. Onglet Advanced", "Affiner, Fitter & Vues 3D", (38, 136, 98), [
+                "Courbure 2D & dérivées 2ndes",
+                "Fits MDC / EDC & self-énergie",
+                "Dichroïsme & arithmétique",
+                "Vue 3D -> Panneau (a)",
+                "Stacked Slices -> Panneau (c)",
+            ]),
+            ("3. Onglet Figure", "BZ 3D, Théorie & Publier", (176, 86, 44), [
+                "Structure cristalline & BZ 3D",
+                "Plan kz dans la BZ 3D",
+                "Bandes DFT -> Panneau (b)",
+                "Ajustement Tight-Binding",
+                "Figure Composer -> PDF/PNG",
+            ]),
+        ]
+    )
+    cw, ch, gap = 338, 550, 24
+    x0 = (SW - (3 * cw + 2 * gap)) // 2
+    y0 = 34
+    for idx, (title, sub, col, items) in enumerate(cols):
+        x = x0 + idx * (cw + gap)
+        d.rounded_rectangle((x + 5, y0 + 6, x + cw + 5, y0 + ch + 6), radius=14, fill=(214, 222, 234))
+        d.rounded_rectangle((x, y0, x + cw, y0 + ch), radius=14, fill=(255, 255, 255), outline=col, width=4)
+        d.rounded_rectangle((x, y0, x + cw, y0 + 92), radius=14, fill=col)
+        d.rectangle((x, y0 + 64, x + cw, y0 + 92), fill=col)
+        d.text((x + cw // 2, y0 + 34), title, font=load_font(24, True), fill=(255, 255, 255), anchor="mm")
+        d.text((x + cw // 2, y0 + 68), sub, font=load_font(16, False), fill=(235, 245, 255), anchor="mm")
+        for bi, it in enumerate(items):
+            yy = y0 + 122 + bi * 80
+            d.rounded_rectangle((x + 14, yy, x + cw - 14, yy + 62), radius=9, fill=(244, 248, 254), outline=(210, 220, 234), width=2)
+            d.text((x + 24, yy + 31), f"•  {it}", font=load_font(15, True), fill=(26, 38, 58), anchor="lm")
+    return im
 
-MON_RECT = (510, 112, 1160, 676)
-SCREEN_RECT = (530, 132, 1120, 620)
+
+def fit_image(path: Path, max_w: int, max_h: int) -> Image.Image:
+    with Image.open(path) as im:
+        im = im.convert("RGB")
+        scale = min(max_w / im.width, max_h / im.height)
+        return im.resize((max(2, int(im.width * scale)), max(2, int(im.height * scale))), Image.LANCZOS)
+
+
+def render_ai_tier_frame(lang: str, t_local: float, setup_img: Image.Image) -> Image.Image:
+    """Animated AI Step 1: Choose model tier (Frontier / Small 7B-14B / Nano 3B-4B) -> tailored prompt & Copy!"""
+    im = Image.new("RGB", (SW, SH), (245, 248, 253))
+    d = ImageDraw.Draw(im)
+    # Left: real AI assistant setup panel
+    im.paste(setup_img, (18, (SH - setup_img.height) // 2))
+    d.rectangle((18, (SH - setup_img.height) // 2, 18 + setup_img.width, (SH - setup_img.height) // 2 + setup_img.height),
+                outline=(168, 180, 198), width=2)
+
+    # Right: Animated Model Tier Selector + Clipboard Prompt Card
+    rx = 595
+    rw = SW - rx - 22
+    hdr = "Select Your AI Model Size" if lang == "en" else "Choisissez la taille du modèle IA"
+    d.text((rx + rw // 2, 34), hdr, font=load_font(24, True), fill=(22, 54, 95), anchor="mm")
+
+    tiers = (
+        [
+            ("Frontier (Claude / GPT / Gemini)", "Folder mode or full MCP · ~50 API.md tools", (47, 109, 179)),
+            ("Small Local (7B – 14B)", "--tools small · 44 curated tools + shorter prompt", (38, 136, 98)),
+            ("Nano Local (3B – 4B)", "--tools nano · 26 core tools + JSON examples", (176, 86, 44)),
+        ]
+        if lang == "en"
+        else [
+            ("Frontier (Claude / GPT / Gemini)", "Mode dossiers ou MCP complet · ~50 outils API.md", (47, 109, 179)),
+            ("Small Local (7B – 14B)", "--tools small · 44 outils ciblés + prompt court", (38, 136, 98)),
+            ("Nano Local (3B – 4B)", "--tools nano · 26 outils clés + exemples JSON", (176, 86, 44)),
+        ]
+    )
+    active_tier = int((t_local / 2.2) % 3)
+    for i, (t_title, t_desc, col) in enumerate(tiers):
+        yy = 70 + i * 116
+        is_sel = i == active_tier
+        bg = (255, 255, 255) if is_sel else (238, 242, 248)
+        bw = 5 if is_sel else 2
+        d.rounded_rectangle((rx, yy, rx + rw, yy + 98), radius=12, fill=bg, outline=col if is_sel else (180, 190, 206), width=bw)
+        d.ellipse((rx + 18, yy + 32, rx + 46, yy + 60), fill=col if is_sel else (200, 208, 220), outline=col, width=3)
+        if is_sel:
+            d.ellipse((rx + 26, yy + 40, rx + 38, yy + 52), fill=(255, 255, 255))
+        d.text((rx + 62, yy + 22), t_title, font=load_font(20, True), fill=(22, 54, 95))
+        d.text((rx + 62, yy + 54), t_desc, font=load_font(15, False), fill=(74, 88, 108))
+
+    # Bottom: Animated "Copy the prompt and start" button pulsing!
+    pulse = 0.5 + 0.5 * math.sin(t_local * 5.0)
+    by = 446
+    btn_col = (26, int(112 + 34 * pulse), 78)
+    d.rounded_rectangle((rx + 16, by, rx + rw - 16, by + 68), radius=12, fill=btn_col, outline=(255, 255, 255), width=3)
+    btxt = "»  Copy the prompt and start  →"
+    d.text((rx + rw // 2, by + 34), btxt, font=load_font(21, True), fill=(255, 255, 255), anchor="mm")
+    note = ("Auto-writes Data (read-only), Results, API.md & rules"
+            if lang == "en" else "Inclut Data (lecture seule), Results, API.md et règles")
+    d.text((rx + rw // 2, by + 98), note, font=load_font(16, True), fill=(68, 82, 104), anchor="mm")
+    return im
+
+
+def render_ai_connect_frame(lang: str, t_local: float) -> Image.Image:
+    """Animated AI Step 2: Paste prompt into user's AI app -> Connection handshake test -> GREEN Ready!"""
+    im = Image.new("RGB", (SW, SH), (244, 248, 253))
+    d = ImageDraw.Draw(im)
+
+    # Left box: User's AI App (Claude Desktop / Claude Code / Local MCP)
+    lx, ly, lw, lh = 34, 48, 440, 520
+    d.rounded_rectangle((lx, ly, lx + lw, ly + lh), radius=16, fill=(32, 38, 50), outline=(22, 54, 95), width=4)
+    d.rounded_rectangle((lx, ly, lx + lw, ly + 62), radius=16, fill=(47, 109, 179))
+    d.rectangle((lx, ly + 40, lx + lw, ly + 62), fill=(47, 109, 179))
+    ai_title = "Your AI App (Claude / MCP)" if lang == "en" else "Votre Appli IA (Claude / MCP)"
+    d.text((lx + lw // 2, ly + 31), ai_title, font=load_font(21, True), fill=(255, 255, 255), anchor="mm")
+
+    # Pasted prompt bubble appears at t > 0.5s
+    if t_local > 0.4:
+        d.rounded_rectangle((lx + 20, ly + 86, lx + lw - 20, ly + 250), radius=12, fill=(52, 64, 84), outline=(116, 176, 236), width=2)
+        p_lines = (
+            ["[Pasted Prompt]", "• Data: /data/beamtime (read-only)", "• Results: /results/_agent", "• Read API.md & test connection!"]
+            if lang == "en"
+            else ["[Prompt collé]", "• Data : /data/beamtime (lecture seule)", "• Results : /results/_agent", "• Lire API.md & tester la connexion !"]
+        )
+        for i, ln in enumerate(p_lines):
+            d.text((lx + 34, ly + 102 + i * 34), ln, font=load_font(16, i == 0), fill=(230, 242, 255))
+
+    # Agent reply appears after handshake (t > 3.2s)
+    if t_local > 3.2:
+        d.rounded_rectangle((lx + 20, ly + 278, lx + lw - 20, ly + 478), radius=12, fill=(36, 98, 72), outline=(96, 224, 152), width=2)
+        r_lines = (
+            ["✓ Connection test PASSED!", "• Live viewer heartbeat: OK", "• 8 raw ARPES files listed", "• Ready for your instructions!"]
+            if lang == "en"
+            else ["✓ Test de connexion RÉUSSI !", "• Viewer en direct : OK", "• 8 fichiers ARPES détectés", "• Prêt pour vos instructions !"]
+        )
+        for i, ln in enumerate(r_lines):
+            d.text((lx + 34, ly + 298 + i * 38), ln, font=load_font(17, i == 0), fill=(240, 255, 246))
+
+    # Center animated handshake arrows
+    cx0, cx1, cy = 486, 634, 308
+    connected = t_local > 3.0
+    arrow_col = (38, 168, 92) if connected else (228, 146, 36)
+    d.line((cx0, cy - 22, cx1, cy - 22), fill=arrow_col, width=6)
+    d.polygon([(cx1, cy - 22), (cx1 - 16, cy - 32), (cx1 - 16, cy - 12)], fill=arrow_col)
+    d.line((cx1, cy + 22, cx0, cy + 22), fill=arrow_col, width=6)
+    d.polygon([(cx0, cy + 22), (cx0 + 16, cy + 12), (cx0 + 16, cy + 32)], fill=arrow_col)
+    if not connected:
+        dot_x = int(cx0 + ((t_local * 120) % (cx1 - cx0)))
+        d.ellipse((dot_x - 8, cy - 30, dot_x + 8, cy - 14), fill=(255, 255, 255), outline=arrow_col, width=3)
+    mid_txt = ("CONNECTED ✓" if connected else "TESTING...") if lang == "en" else ("CONNECTÉ ✓" if connected else "TEST...")
+    d.text(((cx0 + cx1) // 2, cy - 58), mid_txt, font=load_font(18, True), fill=arrow_col, anchor="mm")
+
+    # Right box: Local ARPES viewer (100% on your PC!)
+    rx, ry, rw, rh = 646, 48, 440, 520
+    d.rounded_rectangle((rx, ry, rx + rw, ry + rh), radius=16, fill=(255, 255, 255), outline=(22, 54, 95), width=4)
+    d.rounded_rectangle((rx, ry, rx + rw, ry + 62), radius=16, fill=(22, 54, 95))
+    d.rectangle((rx, ry + 40, rx + rw, ry + 62), fill=(22, 54, 95))
+    v_title = "ARPES viewer (Your Local PC)" if lang == "en" else "ARPES viewer (Votre PC local)"
+    d.text((rx + rw // 2, ry + 31), v_title, font=load_font(21, True), fill=(255, 255, 255), anchor="mm")
+
+    # Status light badge
+    light_col = (38, 178, 92) if connected else (232, 162, 36)
+    light_txt = (
+        ("● GREEN: Agent Connected" if connected else "● Connecting to agent...")
+        if lang == "en"
+        else ("● VERT : Agent connecté" if connected else "● Connexion à l'agent...")
+    )
+    d.rounded_rectangle((rx + 28, ry + 92, rx + rw - 28, ry + 150), radius=10, fill=(242, 250, 244) if connected else (255, 248, 232), outline=light_col, width=3)
+    d.text((rx + rw // 2, ry + 121), light_txt, font=load_font(19, True), fill=light_col, anchor="mm")
+
+    # Local privacy & dataset list card
+    info = (
+        [
+            "✓ Raw data stays 100% local",
+            "✓ Data folder: read-only",
+            "✓ Calls documented API.md",
+            "✓ Pause button ready anytime",
+        ]
+        if lang == "en"
+        else [
+            "✓ Données brutes 100 % locales",
+            "✓ Dossier Data : lecture seule",
+            "✓ Appels locaux via API.md",
+            "✓ Bouton Pause à tout moment",
+        ]
+    )
+    for i, line_t in enumerate(info):
+        yy = ry + 186 + i * 74
+        d.rounded_rectangle((rx + 28, yy, rx + rw - 28, yy + 56), radius=8, fill=(246, 249, 254), outline=(210, 220, 234), width=2)
+        d.text((rx + 44, yy + 28), line_t, font=load_font(17, True), fill=(28, 42, 62), anchor="lm")
+    return im
+
+
+def render_ai_chat_frame(lang: str, t_local: float, running_img: Image.Image, fig_img: Image.Image) -> Image.Image:
+    """Animated AI Step 3: Multi-turn conversation with your agent -> Experiment Update & Publication Figure!"""
+    im = Image.new("RGB", (SW, SH), (244, 248, 253))
+    d = ImageDraw.Draw(im)
+
+    # Left: Animated multi-turn chat bubbles
+    lx, lw = 20, 520
+    d.rounded_rectangle((lx, 18, lx + lw, SH - 18), radius=14, fill=(28, 34, 46), outline=(47, 109, 179), width=3)
+    hdr = "Interactive Chat with Your AI Agent" if lang == "en" else "Dialogue interactif avec votre Agent IA"
+    d.text((lx + lw // 2, 46), hdr, font=load_font(20, True), fill=(220, 236, 255), anchor="mm")
+
+    msgs = (
+        [
+            (0.2, "user", "You: Fit E_F on the 79 eV map and convert to k-space."),
+            (2.2, "ai", "Agent: Done! E_F = 74.340 eV. Overlay the 2D BZ with Γ at 0°?"),
+            (4.8, "user", "You: Yes! Build a 4×2 iso-energy figure + experiment update."),
+            (7.2, "ai", "Agent: Done! Saved Fig1_IsoEnergy.png & update_report.md!"),
+        ]
+        if lang == "en"
+        else [
+            (0.2, "user", "Vous : Ajuste E_F sur la carte 79 eV et passe en espace k."),
+            (2.2, "ai", "Agent : Fait ! E_F = 74.340 eV. Superposer la BZ 2D (Γ = 0°) ?"),
+            (4.8, "user", "Vous : Oui ! Crée une figure 4×2 + un compte-rendu d'expérience."),
+            (7.2, "ai", "Agent : Terminé ! Fig1_IsoEnergy.png et rapport sauvés !"),
+        ]
+    )
+    yy = 78
+    for delay, who, text in msgs:
+        if t_local < delay:
+            continue
+        is_u = who == "user"
+        bg = (47, 109, 179) if is_u else (38, 122, 86)
+        bx0 = lx + (42 if is_u else 18)
+        bx1 = lx + lw - (18 if is_u else 42)
+        # Wrap text cleanly
+        f = load_font(16, True)
+        words, lns, cur = text.split(), [], ""
+        for w in words:
+            cand = (cur + " " + w).strip()
+            if d.textbbox((0, 0), cand, font=f)[2] > (bx1 - bx0 - 28) and cur:
+                lns.append(cur)
+                cur = w
+            else:
+                cur = cand
+        if cur:
+            lns.append(cur)
+        bh = len(lns) * 26 + 24
+        d.rounded_rectangle((bx0, yy, bx1, yy + bh), radius=12, fill=bg, outline=(255, 255, 255), width=2)
+        for li, ln in enumerate(lns):
+            d.text((bx0 + 14, yy + 12 + li * 26), ln, font=f, fill=(255, 255, 255))
+        yy += bh + 18
+
+    # Right: Live viewer output transitions from running log -> final figure + update badge!
+    rx, rw = 556, SW - 576
+    show_final = t_local >= 6.8
+    right_img = fig_img if show_final else running_img
+    d.rounded_rectangle((rx, 18, rx + rw, SH - 18), radius=14, fill=(255, 255, 255), outline=(38, 136, 98) if show_final else (160, 174, 194), width=3)
+    cap = (
+        ("✓ Delivered: Publication Figure + Update!" if show_final else "Live Viewer: Executing Steps Locally...")
+        if lang == "en"
+        else ("✓ Livré : Figure publiable + Rapport !" if show_final else "Viewer en direct : exécution locale...")
+    )
+    d.text((rx + rw // 2, 46), cap, font=load_font(18, True), fill=(26, 128, 78) if show_final else (22, 54, 95), anchor="mm")
+    px = rx + (rw - right_img.width) // 2
+    py = 74 + (SH - 108 - right_img.height) // 2
+    im.paste(right_img, (px, py))
+    return im
 
 
 def draw_top_callout(canvas: Image.Image, text: str) -> None:
     if not text:
         return
     d = ImageDraw.Draw(canvas)
-    f = load_font(29, True)
+    f = load_font(28, True)
     bbox = d.textbbox((0, 0), text, font=f)
     tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
     pad_x, pad_y = 26, 13
@@ -767,13 +995,6 @@ def draw_monitor_frame(canvas: Image.Image, label: str = "") -> None:
         d.text((mx + mw // 2, my + mh - 18), label, font=load_font(19, True), fill=(216, 226, 240), anchor="mm")
 
 
-def fit_image(path: Path, max_w: int, max_h: int) -> Image.Image:
-    with Image.open(path) as im:
-        im = im.convert("RGB")
-        scale = min(max_w / im.width, max_h / im.height)
-        return im.resize((max(2, int(im.width * scale)), max(2, int(im.height * scale))), Image.LANCZOS)
-
-
 def paste_images_on_screen(canvas: Image.Image, filenames: tuple[str, ...]) -> None:
     sx, sy, sw, sh = SCREEN_RECT
     valid = [IMG_DIR / f for f in filenames if (IMG_DIR / f).exists()]
@@ -793,12 +1014,46 @@ def paste_images_on_screen(canvas: Image.Image, filenames: tuple[str, ...]) -> N
             ImageDraw.Draw(canvas).rectangle((px, py, px + im.width, py + im.height), outline=(180, 190, 206), width=2)
 
 
+OUTRO_CARDS = {
+    "en": {
+        "left_title": "By Hand · Basic -> Advanced -> Figure",
+        "left_steps": [
+            ("1", "Load (or add your lab's loader)", "Europe + ALS native readers; custom tools welcome"),
+            ("2", "Basic: Clean, k-space & 2D BZ", "Map cuts directly onto exact 2D BZ k-lines"),
+            ("3", "Advanced: 3D Views (a) & (c)", "Notched 3D Fermi cube (a) + Stacked slices (c)"),
+            ("4", "Figure: 3D BZ, DFT (b) & Composer", "Pinpoint kz in 3D BZ -> PDF / PNG / SVG / .afig"),
+        ],
+        "right_title": "With AI Agent · Any Model Size",
+        "right_steps": [
+            ("1", "Pick Model Tier & Copy Prompt", "Frontier, Small (7B-14B), or Nano (3B-4B) local"),
+            ("2", "Paste in Your AI App & Test Link", "Handshake passes -> green light (data stays local!)"),
+            ("3", "Chat Iteratively Step by Step", "Confirm EF, Γ, BZ & slices with live Pause control"),
+            ("4", "Export Update & Publication Figure", "Clean report + 100% reproducible manuscript figure!"),
+        ],
+    },
+    "fr": {
+        "left_title": "À la main · Basic -> Advanced -> Figure",
+        "left_steps": [
+            ("1", "Charger (ou ajouter votre loader)", "Europe + ALS natifs ; loaders & outils sur mesure"),
+            ("2", "Basic : Nettoyage, k & BZ 2D", "Situer chaque coupe sur sa ligne k dans la BZ 2D"),
+            ("3", "Advanced : Vues 3D (a) & (c)", "Cube 3D entaillé (a) + Tranches empilées (c)"),
+            ("4", "Figure : BZ 3D, DFT (b) & Composer", "Position kz en BZ 3D -> PDF / PNG / SVG / .afig"),
+        ],
+        "right_title": "Avec Agent IA · Toute taille de modèle",
+        "right_steps": [
+            ("1", "Choisir le modèle & Copier le prompt", "Frontier, Small (7B-14B) ou Nano (3B-4B) local"),
+            ("2", "Coller dans votre IA & Tester le lien", "Test réussi -> voyant vert (données 100 % locales)"),
+            ("3", "Dialoguer pas à pas en direct", "Valider EF, Γ, BZ et tranches avec bouton Pause"),
+            ("4", "Générer Compte-rendu & Figure", "Rapport clair + figure 100 % reproductible !"),
+        ],
+    },
+}
+
+
 def draw_two_track_outro(canvas: Image.Image, lang: str) -> None:
     ui = OUTRO_CARDS[lang]
-    cw, ch = 590, 490
-    gap = 40
-    x0 = (W - (2 * cw + gap)) // 2
-    y0 = 148
+    cw, ch, gap = 590, 490, 40
+    x0, y0 = (W - (2 * cw + gap)) // 2, 148
     for side, (title, steps, col) in enumerate([
         (ui["left_title"], ui["left_steps"], (142, 64, 30)),
         (ui["right_title"], ui["right_steps"], (38, 126, 94)),
@@ -808,12 +1063,12 @@ def draw_two_track_outro(canvas: Image.Image, lang: str) -> None:
         d.rounded_rectangle((4, 4, cw - 4, ch - 4), radius=18, fill=(252, 253, 255, 248), outline=(*col, 255), width=5)
         d.rounded_rectangle((4, 4, cw - 4, 78), radius=18, fill=(*col, 255))
         d.rectangle((4, 54, cw - 4, 78), fill=(*col, 255))
-        d.text((cw // 2, 42), title, font=load_font(25, True), fill=(255, 255, 255, 255), anchor="mm")
+        d.text((cw // 2, 42), title, font=load_font(24, True), fill=(255, 255, 255, 255), anchor="mm")
         for i, (num, st, desc) in enumerate(steps):
             y = 102 + i * 94
             d.ellipse((24, y + 6, 70, y + 52), fill=(*col, 255))
             d.text((47, y + 29), num, font=load_font(24, True), fill=(255, 255, 255, 255), anchor="mm")
-            d.text((88, y + 10), st, font=load_font(21, True), fill=(22, 54, 95, 255))
+            d.text((88, y + 10), st, font=load_font(20, True), fill=(22, 54, 95, 255))
             d.text((88, y + 40), desc, font=load_font(16, False), fill=(72, 86, 108, 255))
         paste_cutout_shadow(canvas, card, x0 + side * (cw + gap), y0)
 
@@ -830,7 +1085,7 @@ def render_video(lang: str) -> tuple[Path, Path]:
     script = SCRIPTS[lang]
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-    print(f"[ARPES-viewer v2 {lang}] 1/4 Synthesizing neural voiceover...")
+    print(f"[ARPES-viewer v3 {lang}] 1/4 Synthesizing neural voiceover...")
     wav_paths = asyncio.run(_synth_all_tts(lang, script))
 
     voice_chunks: list[np.ndarray] = []
@@ -859,9 +1114,9 @@ def render_video(lang: str) -> tuple[Path, Path]:
         cursor_s = end_s
 
     total_frames = sum(len(r) for _, _, r in timings)
-    print(f"[ARPES-viewer v2 {lang}]     Duration: {cursor_s:.1f} s ({total_frames} frames @ {FPS} fps)")
+    print(f"[ARPES-viewer v3 {lang}]     Duration: {cursor_s:.1f} s ({total_frames} frames @ {FPS} fps)")
 
-    print(f"[ARPES-viewer v2 {lang}] 2/4 Mixing audio...")
+    print(f"[ARPES-viewer v3 {lang}] 2/4 Mixing audio...")
     voice_track = np.concatenate(voice_chunks)
     bgm = synthesize_bgm(len(voice_track) / AUDIO_SR)[: len(voice_track)]
     master_wav = CACHE_DIR / f"master_audio_{lang}.wav"
@@ -870,14 +1125,18 @@ def render_video(lang: str) -> tuple[Path, Path]:
     srt_path = OUT_DIR / f"ARPES_viewer_guide_{lang}.srt"
     srt_path.write_text("\n".join(srt_entries), encoding="utf-8")
 
-    print(f"[ARPES-viewer v2 {lang}] 3/4 Building South Park studio & Europe map...")
+    print(f"[ARPES-viewer v3 {lang}] 3/4 Building South Park scenes & AI animations...")
     grain = make_paper_grain(W, H)
     bg_studio = build_studio_bg(grain)
     bg_office = build_office_bg(grain)
     europe_base = build_europe_map_base(lang)
+    toolbar_img = render_toolbar_map(lang)
+    setup_img = fit_image(IMG_DIR / "assistant_setup.png", 560, SH - 36)
+    running_img = fit_image(IMG_DIR / "assistant_running.png", 520, SH - 120)
+    agent_fig_img = fit_image(IMG_DIR / "agent_isoenergy_example.png", 520, SH - 120)
 
     mp4_path = OUT_DIR / f"ARPES_viewer_guide_{lang}.mp4"
-    print(f"[ARPES-viewer v2 {lang}] 4/4 Rendering 1080p MP4 -> {mp4_path.relative_to(HERE)} ...")
+    print(f"[ARPES-viewer v3 {lang}] 4/4 Rendering 1080p MP4 -> {mp4_path.relative_to(HERE)} ...")
     cmd = [
         "ffmpeg", "-y", "-v", "error",
         "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "rgb24",
@@ -901,7 +1160,10 @@ def render_video(lang: str) -> tuple[Path, Path]:
         if line.scene == "monitor":
             draw_monitor_frame(base, line.mon_label)
             paste_images_on_screen(base, line.images)
-        elif line.scene == "europe_map":
+        elif line.scene == "toolbar_map":
+            draw_monitor_frame(base, line.mon_label)
+            base.paste(toolbar_img, (SCREEN_RECT[0], SCREEN_RECT[1]))
+        elif line.scene in ("europe_map", "ai_tier", "ai_connect", "ai_chat"):
             draw_monitor_frame(base, line.mon_label)
         elif line.scene == "outro":
             draw_two_track_outro(base, lang)
@@ -912,8 +1174,13 @@ def render_video(lang: str) -> tuple[Path, Path]:
             canvas = base.copy()
 
             if line.scene == "europe_map":
-                map_im = render_europe_map_frame(europe_base, t_local)
-                canvas.paste(map_im, (SCREEN_RECT[0], SCREEN_RECT[1]))
+                canvas.paste(render_europe_map_frame(europe_base, t_local), (SCREEN_RECT[0], SCREEN_RECT[1]))
+            elif line.scene == "ai_tier":
+                canvas.paste(render_ai_tier_frame(lang, t_local, setup_img), (SCREEN_RECT[0], SCREEN_RECT[1]))
+            elif line.scene == "ai_connect":
+                canvas.paste(render_ai_connect_frame(lang, t_local), (SCREEN_RECT[0], SCREEN_RECT[1]))
+            elif line.scene == "ai_chat":
+                canvas.paste(render_ai_chat_frame(lang, t_local, running_img, agent_fig_img), (SCREEN_RECT[0], SCREEN_RECT[1]))
 
             sp_mouth = float(rms_env[fi])
             user_mouth = sp_mouth if line.speaker == "user" else 0.0
@@ -942,9 +1209,9 @@ def render_video(lang: str) -> tuple[Path, Path]:
 
     proc.stdin.close()
     if proc.wait() != 0:
-        raise RuntimeError(f"ffmpeg failed for ARPES viewer ({lang})")
+        raise RuntimeError(f"ffmpeg failed for ARPES viewer v3 ({lang})")
     mb = mp4_path.stat().st_size / (1024 * 1024)
-    print(f"[ARPES-viewer v2 {lang}] Done! Wrote {mp4_path.relative_to(HERE)} ({mb:.1f} MB) and {srt_path.relative_to(HERE)}")
+    print(f"[ARPES-viewer v3 {lang}] Done! Wrote {mp4_path.relative_to(HERE)} ({mb:.1f} MB) and {srt_path.relative_to(HERE)}")
     return mp4_path, srt_path
 
 
