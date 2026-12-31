@@ -5,7 +5,14 @@
 [![User Guide](https://img.shields.io/badge/📖_User_Guide-English-blue?style=flat-square)](https://github.com/DingPei1995/ARPES-viewer/blob/main/docs/USER_GUIDE_en.md)
 [![Local Agent Settings](https://img.shields.io/badge/🤖_Local_Agent_Settings-blue?style=flat-square)](https://github.com/DingPei1995/ARPES-viewer/blob/main/docs/AGENTIC_WORKFLOW_en.md)
 
-**Video Guide (1080p animated tour):** [English MP4](docs/video/ARPES_viewer_guide_en.mp4) ([.srt](docs/video/ARPES_viewer_guide_en.srt)) · [Français MP4](docs/video/ARPES_viewer_guide_fr.mp4) ([.srt](docs/video/ARPES_viewer_guide_fr.srt))
+## Video Guides (YouTube)
+
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=VFJbFAk4Uqk">
+    <img src="docs/images/beamtime_guide_thumb_en.png" width="76%" alt="ANTARES Beamtime Video Guide (English)">
+  </a>
+</p>
+<p align="center"><sub><strong>ANTARES Beamtime Guide</strong> (QuickAlignment · ANTARES-srv · ARPES viewer) — <a href="https://www.youtube.com/watch?v=VFJbFAk4Uqk">Watch in English (YouTube)</a> · <a href="https://www.youtube.com/watch?v=N4eC7SN2pRo">Version française (YouTube)</a></sub></p>
 
 **Version 1.5.1** (last modified 30 December 2026) -- what changed is in
 [CHANGELOG.md](CHANGELOG.md). For non-commercial use only; see the
