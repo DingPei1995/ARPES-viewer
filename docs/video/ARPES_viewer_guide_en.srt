@@ -1,47 +1,47 @@
 1
-00:00:00,000 --> 00:00:08,842
-Alex: Hundreds of ARPES cuts, Fermi maps, and hv scans — how do I turn them into a paper figure?!
+00:00:00,000 --> 00:00:11,458
+Alex: Look at that publication figure! How do I turn my raw beamtime folder into THIS?!
 
 2
-00:00:08,942 --> 00:00:22,992
-Dr. Soleil: Easy! Install ARPES viewer (pip install arpes-viewer) — one tool from raw data to paper figures.
+00:00:11,558 --> 00:00:22,680
+Dr. Soleil: With ARPES viewer! Build it step-by-step by hand — or let an AI agent drive it live!
 
 3
-00:00:23,092 --> 00:00:38,270
-1. Load data from SOLEIL, Diamond, MAX IV, ALS, ALBA, BESSY & more — browse all scans in the main panel.
+00:00:22,780 --> 00:00:38,966
+Reads raw files natively across Europe's ARPES synchrotrons (SOLEIL, Diamond, ALBA, MAX IV, BESSY, Elettra, SOLARIS, ASTRID2) + ALS!
 
 4
-00:00:38,370 --> 00:00:51,508
-2. Interactive viewers: cuts, Fermi maps, kz & spin scans with linked cursors.
+00:00:39,066 --> 00:00:52,204
+Stage 1: Load raw scans -> clean (degrid & Fermi edge) -> convert Fermi map to k-space.
 
 5
-00:00:51,608 --> 00:01:04,050
-Inspect nano-ARPES SPEM maps point-by-point, or slice Arbitrary Cuts along any direction!
+00:00:52,304 --> 00:01:06,114
+Stage 2: Fit DFT/Wannier bands (Z & shift) onto your data + generate 3D notched cube & stacked contours.
 
 6
-00:01:04,150 --> 00:01:16,184
-3. Basic tab: remove detector grid first, fit Fermi edge, and subtract background.
+00:01:06,214 --> 00:01:23,216
+Stage 3: Arrange panels (a, b, c) in Figure Composer -> export PNG / PDF / SVG & save .afig.
 
 7
-00:01:16,284 --> 00:01:28,150
-Convert cuts, maps & hv scans to kx, ky, kz and overlay the Brillouin zone!
+00:01:23,316 --> 00:01:32,926
+Need deeper analysis? 2D curvature, MDC/EDC fits, dichroism & nano-ARPES SPEM are one click away.
 
 8
-00:01:28,250 --> 00:01:39,852
-4. Advanced tab: curvature, 2nd derivatives, MDC/EDC fitting & self-energy extraction.
+00:01:33,026 --> 00:01:41,700
+Alex: How do I let an AI agent go from raw data to a publication figure safely?!
 
 9
-00:01:39,952 --> 00:01:50,714
-Compute dichroism with Cut arithmetic, or explore 3D Fermi surfaces in Volume View!
+00:01:41,800 --> 00:01:56,690
+AI Step 1: Pick Data (read-only) & Results folders, tick guardrails, type your request & Copy prompt.
 
 10
-00:01:50,814 --> 00:02:06,400
-5. Figure tab: compare with DFT/Wannier bands and lay out manuscript figures (PNG/PDF/SVG).
+00:01:56,790 --> 00:02:16,552
+AI Step 2: Paste into Claude/MCP app -> runs locally via API.md -> watch live check marks & Pause anytime!
 
 11
-00:02:06,500 --> 00:02:16,398
-Bonus: Built-in AI assistant (with live Pause control) + automatic crash recovery & autosave!
+00:02:16,652 --> 00:02:28,230
+AI Step 3: Intermediate datasets preserved + publication figure saved in Results — 100% reproducible!
 
 12
-00:02:16,498 --> 00:02:25,334
-5 Steps: 1) Load data  2) Inspect viewers  3) Clean & k-space  4) Fit & 3D  5) DFT & Figure Composer!
+00:02:28,330 --> 00:02:39,182
+Two smooth paths: By Hand (Load -> k-Space -> DFT & 3D -> Composer) or AI Agent (Setup -> Paste -> Watch & Verify)!

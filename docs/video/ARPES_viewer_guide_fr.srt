@@ -1,47 +1,47 @@
 1
-00:00:00,000 --> 00:00:09,442
-Alex : Des centaines de fichiers ARPES — comment transformer ces données en figure publiable ?!
+00:00:00,000 --> 00:00:12,874
+Alex : Regarde cette figure publiable ! Comment passer de mes données brutes à ÇA ?!
 
 2
-00:00:09,542 --> 00:00:23,496
-Dr Soleil : Installe ARPES viewer (pip install arpes-viewer) — des données brutes jusqu'aux figures.
+00:00:12,974 --> 00:00:24,528
+Dr Soleil : Avec ARPES viewer ! Construis-la étape par étape — ou laisse un agent IA la piloter en direct !
 
 3
-00:00:23,596 --> 00:00:37,094
-1. Charge tes données (SOLEIL, Diamond, MAX IV, ALS, ALBA, BESSY...) et le journal d'expérience.
+00:00:24,628 --> 00:00:38,246
+Lecture native sur les grands synchrotrons européens (SOLEIL, Diamond, ALBA, MAX IV, BESSY, Elettra, SOLARIS, ASTRID2) + ALS !
 
 4
-00:00:37,194 --> 00:00:47,668
-2. Visionneuses interactives : coupes, cartes de Fermi, kz et spin avec curseurs liés.
+00:00:38,346 --> 00:00:49,756
+Étape 1 : Charger les données -> nettoyer (dégrillage & Fermi) -> convertir la carte en espace k.
 
 5
-00:00:47,768 --> 00:00:57,522
-Explore tes cartes nano-ARPES SPEM ou trace des coupes arbitraires selon n'importe quel axe !
+00:00:49,856 --> 00:01:04,026
+Étape 2 : Ajuster les bandes DFT/Wannier (Z & décalage) + générer le cube 3D et les contours empilés.
 
 6
-00:00:57,622 --> 00:01:07,280
-3. Onglet Basic : dégrillage détecteur d'abord, ajustement du niveau de Fermi et fond continu.
+00:01:04,126 --> 00:01:19,040
+Étape 3 : Disposer les panneaux (a, b, c) dans Figure Composer -> exporter PNG / PDF / SVG et .afig.
 
 7
-00:01:07,380 --> 00:01:18,670
-Convertis coupes, cartes et scans hv en kx, ky, kz et superpose la zone de Brillouin !
+00:01:19,140 --> 00:01:29,662
+Besoin d'aller plus loin ? Courbure 2D, fits MDC/EDC, dichroïsme et nano-ARPES SPEM sont en un clic.
 
 8
-00:01:18,770 --> 00:01:31,236
-4. Onglet Advanced : courbure 2D, dérivées, ajustements MDC/EDC et self-énergie.
+00:01:29,762 --> 00:01:38,772
+Alex : Comment laisser un agent IA passer des données brutes à la figure publiable en sécurité ?!
 
 9
-00:01:31,336 --> 00:01:41,330
-Calcule le dichroïsme ou explore tes surfaces de Fermi 3D dans la vue volumique !
+00:01:38,872 --> 00:01:53,498
+IA Étape 1 : Dossiers Data (lecture seule) & Results, garde-fous, demande en clair -> Copy prompt.
 
 10
-00:01:41,430 --> 00:01:54,592
-5. Onglet Figure : compare aux bandes DFT/Wannier et exporte tes figures (PNG/PDF/SVG).
+00:01:53,598 --> 00:02:11,920
+IA Étape 2 : Coller dans Claude/MCP -> exécution locale via API.md -> suivi en direct + bouton Pause !
 
 11
-00:01:54,692 --> 00:02:03,318
-Bonus : Assistant IA intégré (avec bouton Pause) + sauvegarde automatique anti-crash !
+00:02:12,020 --> 00:02:22,878
+IA Étape 3 : Étapes intermédiaires conservées + figure finale dans Results — 100 % reproductible !
 
 12
-00:02:03,418 --> 00:02:12,950
-5 étapes : 1) Charger  2) Explorer  3) Nettoyer & espace k  4) Fitter & 3D  5) DFT & Compositeur !
+00:02:22,978 --> 00:02:34,214
+Deux voies fluides : À la main (Charger -> k -> DFT & 3D -> Composer) ou Agent IA (Configurer -> Coller -> Vérifier) !
